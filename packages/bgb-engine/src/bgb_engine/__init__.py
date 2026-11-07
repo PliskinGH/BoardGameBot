@@ -2,10 +2,10 @@
 
 from .base import (Action, ActionOption, CardView, CellView, Context,
                    CounterView, GameDefinition, GraphEdgeView, GraphNodeView,
-                   GraphView, GridView, IllegalAction, LogEntry, LogEntryView,
-                   OutboxItem, Param, PendingRef, PendingSpec, PendingView,
-                   RenderModel, SeatRef, SeatView, Setup, TokenView,
-                   Transition, UpgradableRules, ZoneView)
+                   GraphView, GridEdgeView, GridView, IllegalAction, LogEntry,
+                   LogEntryView, OutboxItem, Param, PendingRef, PendingSpec,
+                   PendingView, RenderModel, SeatRef, SeatView, Setup,
+                   TokenView, Transition, UpgradableRules, ZoneView)
 from .primitives.counters import Counters
 from .primitives.graph import BoardGraph
 from .primitives.grid import BoardGrid
@@ -16,7 +16,7 @@ from .primitives.rng import rng_for
 from .primitives.turn import TurnOrder
 from .primitives.zones import Card, extract, find, shuffled, take
 
-__version__ = '0.1.0'
+__version__ = '0.2.0'
 
 __all__ = [
     'Action',
@@ -33,6 +33,7 @@ __all__ = [
     'GraphEdgeView',
     'GraphNodeView',
     'GraphView',
+    'GridEdgeView',
     'GridView',
     'IllegalAction',
     'LogEntry',

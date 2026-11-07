@@ -1,6 +1,8 @@
 """Tests for the private move panels and their custom ids."""
 
 import asyncio
+from types import SimpleNamespace
+from unittest import mock
 
 import discord
 from django.test import (SimpleTestCase, TestCase, TransactionTestCase,
@@ -11,8 +13,9 @@ from games.models import MatchStatus
 from games.services import matches
 from bgb_engine.base import ActionOption, Param, RenderModel
 from games.services.errors import UndoForbidden
-from tests.discordbot.fakes import (bot_match, discord_player,
-                                    interaction_for, mark_hand, setup_match)
+from tests.discordbot.fakes import (FakeInteraction, bot_match,
+                                    discord_player, interaction_for,
+                                    mark_hand, setup_match)
 from tests.factories import play_first, started_match
 from tests.support import NoDiscordMixin
 
@@ -66,6 +69,49 @@ class ParamModalTests(NoDiscordMixin, SimpleTestCase):
 
         self.assertEqual([label.text for label in labels],
                          ['First', 'Second'])
+
+
+class FormButtonTests(NoDiscordMixin, SimpleTestCase):
+    def _button(self, token):
+        return views.MatchFormButton(1, token, NONCE, 0, 'Build')
+
+    def _model(self):
+        option = ActionOption(
+            id='build', label='Build',
+            params=(Param('edge', 'Edge', options=('a',)),
+                    Param('payment', 'Payment', options=('1',))))
+        return RenderModel(actions=(option,))
+
+    def _click(self, token):
+        model = self._model()
+        match = SimpleNamespace(version=7)
+        interaction = FakeInteraction()
+        with mock.patch.object(
+                views, '_load',
+                new=mock.AsyncMock(return_value=(match, object()))):
+            with mock.patch.object(
+                    views.db, 'run_db',
+                    new=mock.AsyncMock(side_effect=[0, model])):
+                asyncio.run(self._button(token).callback(interaction))
+        return interaction
+
+    def test_a_reconstructed_button_opens_the_current_modal(self):
+        model = self._model()
+        match = SimpleNamespace(version=7)
+        token = views.panel_token(match, model, 0)
+
+        interaction = self._click(token)
+
+        self.assertEqual(len(interaction.response.modals), 1)
+        self.assertIsInstance(interaction.response.modals[0], views.ParamModal)
+        self.assertFalse(interaction.response.messages)
+
+    def test_a_reconstructed_button_rejects_a_changed_panel(self):
+        interaction = self._click('0' * views.TOKEN_HEX_LENGTH)
+
+        self.assertFalse(interaction.response.modals)
+        [message] = interaction.response.messages
+        self.assertIn('out of date', message['content'])
 
 
 class TokenTests(TestCase):

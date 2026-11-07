@@ -1,0 +1,41 @@
+{% load i18n %}
+<div class="board-grid-svg mb-3">
+  <svg class="board-grid-svg-board" viewBox="{{ grid.view_box }}"
+       role="img" aria-label="{% translate 'Board' %}">
+    <g class="board-grid-cells">
+      {% for cell in grid.cells %}
+      <g class="board-grid-cell kind-{{ cell.kind }}{% for token in cell.tokens %} token-owner-{{ token.owner }}{% endfor %}">
+        <polygon class="board-grid-polygon" points="{{ cell.points }}">
+          {% if cell.label %}<title>{{ cell.label }}</title>
+          {% else %}<title>{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}</title>{% endif %}
+        </polygon>
+        {% if cell.kind == 'cache' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">C</text>
+        {% elif cell.kind == 'objective' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">★</text>{% endif %}
+        {% if cell.label %}<text class="board-grid-label" x="{{ cell.x }}" y="{{ cell.label_y }}">{{ cell.label }}</text>{% endif %}
+        {% for token in cell.tokens %}
+        <g class="board-grid-token{% if token.owner is not None %} token-owner-{{ token.owner }}{% endif %}"
+           {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>
+          <circle cx="{{ token.x }}" cy="{{ token.y }}" r="12">
+            {% if token.label %}<title>{{ token.label }}</title>{% endif %}
+          </circle>
+          {% if token.label %}<text x="{{ token.x }}" y="{{ token.y }}">{{ token.label }}</text>{% endif %}
+        </g>
+        {% endfor %}
+      </g>
+      {% endfor %}
+    </g>
+    <g class="board-grid-edges">
+      {% for edge in grid.edges %}
+      <g class="board-grid-edge{% if edge.kind %} kind-{{ edge.kind }}{% endif %}">
+        {% for lane in edge.lanes %}
+        <polyline class="board-grid-edge-lane{% if lane.owner is not None %} owner-{{ lane.owner }}{% endif %}"
+                  {% if lane.color %}style="--lane-color: {{ lane.color }}"{% endif %} points="{{ lane.points }}">
+          {% if edge.label %}<title>{{ edge.label }}</title>{% endif %}
+        </polyline>
+        {% endfor %}
+        {% if edge.label %}<text class="board-grid-edge-label" x="{{ edge.label_x }}" y="{{ edge.label_y }}">{{ edge.label }}</text>{% endif %}
+      </g>
+      {% endfor %}
+    </g>
+  </svg>
+</div>

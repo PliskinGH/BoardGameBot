@@ -1,0 +1,16 @@
+/* Shared theme tokens. */
+:root {
+  --bs-primary: #5865f2;
+  --bs-primary-rgb: 88, 101, 242;
+  --bs-link-color: #5865f2;
+  --bs-link-hover-color: #4752c4;
+
+  --bgb-board-bg: #f8f9fa;
+  --bgb-seat-blue: #5865f2;
+  --bgb-seat-beige: #e67e22;
+  --bgb-seat-orange: #e67e22;
+  --bgb-seat-green: #2e9e5b;
+  --bgb-seat-red: #c0392b;
+  --bgb-seat-teal: #16a085;
+  --bgb-seat-purple: #8e44ad;
+}

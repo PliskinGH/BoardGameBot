@@ -11,7 +11,7 @@ It has no Django, Discord or web dependency.
 - Public, hidden and per-seat private state.
 - Deterministic seeded replay.
 - Cards, zones, counters and turn order.
-- Grid boards.
+- Grid boards, including hex and polygon cells with edge paths.
 - Graph boards.
 - Installable game plugins.
 - Card, Grid and Graph reference games.

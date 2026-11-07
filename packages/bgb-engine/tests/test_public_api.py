@@ -9,13 +9,13 @@ import bgb_engine
 
 class PublicApiTests(TestCase):
     def test_version_is_exposed(self):
-        self.assertEqual(bgb_engine.__version__, '0.1.0')
+        self.assertEqual(bgb_engine.__version__, '0.2.0')
 
     def test_the_contract_and_views_are_exported(self):
         for name in ('GameDefinition', 'Context', 'Action', 'RenderModel',
-                     'GraphView', 'GridView', 'PendingSpec', 'Transition',
-                     'BoardGraph', 'BoardGrid', 'Counters', 'PhaseMachine',
-                     'TurnOrder'):
+                     'GraphView', 'GridEdgeView', 'GridView', 'PendingSpec',
+                     'Transition', 'BoardGraph', 'BoardGrid', 'Counters',
+                     'PhaseMachine', 'TurnOrder'):
             self.assertTrue(hasattr(bgb_engine, name), name)
 
     def test_importing_the_engine_does_not_import_django(self):

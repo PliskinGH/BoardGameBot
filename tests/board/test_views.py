@@ -245,7 +245,7 @@ class GridBoardTests(TestCase):
 
         response = self.client.get(match_url(match))
 
-        self.assertContains(response, 'board-grid')
+        self.assertContains(response, 'class="board-grid')
         self.assertContains(response, 'kind-hidden')
         self.assertContains(response, 'Grid Sample Game')
 
@@ -255,7 +255,7 @@ class GridBoardTests(TestCase):
 
         response = self.client.get(match_url(match))
 
-        self.assertNotContains(response, 'board-grid')
+        self.assertNotContains(response, 'class="board-grid')
 
 
 class GraphBoardTests(TestCase):
@@ -265,9 +265,9 @@ class GraphBoardTests(TestCase):
 
         response = self.client.get(match_url(match))
 
-        self.assertContains(response, 'board-graph')
+        self.assertContains(response, 'class="board-graph')
         self.assertContains(response, 'Graph Sample Game')
-        self.assertNotContains(response, 'board-grid')
+        self.assertNotContains(response, 'class="board-grid')
 
 
 class MatchStateTests(TestCase):

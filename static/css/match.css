@@ -1,0 +1,12 @@
+/* Match page sections shared with the polling fragment. */
+.match-state .lead {
+  margin-bottom: 1rem;
+}
+
+.match-state .list-group-item .badge {
+  margin-right: .35rem;
+}
+
+.match-state .list-group-flush > .list-group-item {
+  background: transparent;
+}

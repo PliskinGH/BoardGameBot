@@ -6,7 +6,7 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.14"
 dependencies = [
-    "bgb-engine>=0.1,<0.2",
+    "bgb-engine>=0.2,<0.3",
     "Django>=6.1.2,<6.2",
     "discord-py>=2.7,<3",
     "dj-database-url>=3.1.2,<4",

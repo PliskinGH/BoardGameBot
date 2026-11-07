@@ -5,6 +5,8 @@ from typing import Any
 
 from bgb_engine.base import GraphView, RenderModel, TokenView
 
+from .colors import color_for, seat_colors
+
 VIEW_WIDTH = 1000.0
 VIEW_HEIGHT = 700.0
 PADDING = 70.0
@@ -17,10 +19,11 @@ def rows(model: RenderModel) -> dict[str, Any] | None:
     board = model.board
     if not isinstance(board, GraphView):
         return None
+    colours = seat_colors(model)
     nodes = _unique_nodes(board)
     positions = _positions(nodes)
-    tokens = _tokens(board, positions)
-    edges = _edges(board, positions)
+    tokens = _tokens(board, positions, colours)
+    edges = _edges(board, positions, colours)
     return {
         'view_box': VIEW_BOX,
         'nodes': [
@@ -77,7 +80,8 @@ def _positions(nodes: list[Any]) -> dict[str, tuple[float, float]]:
 
 
 def _tokens(board: GraphView,
-            positions: dict[str, tuple[float, float]]
+            positions: dict[str, tuple[float, float]],
+            colours: dict[int, str]
             ) -> dict[str, list[dict[str, Any]]]:
     grouped: dict[str, list[TokenView]] = {}
     for token in board.tokens:
@@ -93,6 +97,7 @@ def _tokens(board: GraphView,
                 'node': token.node,
                 'label': token.label,
                 'owner': token.owner,
+                'color': color_for(colours, token.owner),
                 'x': round(x + offset_x, 2),
                 'y': round(y + offset_y, 2),
             })
@@ -107,7 +112,8 @@ def _offset(index: int, count: int) -> tuple[float, float]:
 
 
 def _edges(board: GraphView,
-           positions: dict[str, tuple[float, float]]
+           positions: dict[str, tuple[float, float]],
+           colours: dict[int, str]
            ) -> list[dict[str, Any]]:
     seen: set[tuple[str, str]] = set()
     edges = []
@@ -125,6 +131,8 @@ def _edges(board: GraphView,
             'source': edge.source, 'target': edge.target,
             'kind': edge.kind, 'label': edge.label,
             'owners': edge.owners,
+            'color': color_for(colours,
+                               edge.owners[0] if edge.owners else None),
             'x1': x1, 'y1': y1, 'x2': x2, 'y2': y2,
             'label_x': round((x1 + x2) / 2, 2),
             'label_y': round((y1 + y2) / 2, 2),

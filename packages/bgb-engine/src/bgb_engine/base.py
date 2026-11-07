@@ -173,6 +173,7 @@ class SeatView:
     eliminated: bool = False
     counters: dict[str, int] = field(default_factory=dict)
     hidden_cards: int = 0
+    color: str = ''
 
 
 @dataclass(frozen=True)
@@ -229,22 +230,38 @@ class GraphView:
 
 
 @dataclass(frozen=True)
+class GridEdgeView:
+    """A grid border, with the seats whose paths use it."""
+
+    source: tuple[int, int] | None = None
+    target: tuple[int, int] | None = None
+    points: tuple[tuple[float, float], ...] = ()
+    kind: str = ''
+    label: str = ''
+    owners: tuple[int, ...] = ()
+    sides: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class CellView:
     column: int
     row: int
     label: str = ''
     kind: str = ''
     tokens: tuple[TokenView, ...] = ()
+    points: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
 class GridView:
-    """A board of squares or hexes."""
+    """A board of square, hexagonal or arbitrary polygon cells."""
 
     columns: int
     rows: int
     hexes: bool = False
     cells: tuple[CellView, ...] = ()
+    edges: tuple[GridEdgeView, ...] = ()
+    hex_orientation: str = 'flat'
 
 
 @dataclass(frozen=True)

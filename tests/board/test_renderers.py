@@ -9,8 +9,8 @@ from django.utils import translation
 from board.renderers import graph, grid, seats, standings, zones
 from games.services import log
 from bgb_engine.base import (CardView, CellView, GraphEdgeView, GraphNodeView,
-                             GraphView, GridView, RenderModel, SeatView,
-                             TokenView, ZoneView)
+                             GraphView, GridEdgeView, GridView, RenderModel,
+                             SeatView, TokenView, ZoneView)
 from games.services import undo
 from games.services.matches import close_match
 from tests.factories import play_first, started_match
@@ -66,6 +66,137 @@ class GridRowTests(SimpleTestCase):
             'is_setup': False, 'grid': None})
         self.assertNotIn('board-grid', html)
 
+    def test_a_plain_grid_keeps_the_table_mode(self):
+        model = RenderModel(board=GridView(columns=1, rows=1, cells=(
+            CellView(column=0, row=0, kind='hidden'),)))
+
+        self.assertEqual(grid.rows(model)['mode'], 'table')
+
+    def test_a_hex_grid_uses_svg_polygons(self):
+        model = RenderModel(board=GridView(
+            columns=2, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, kind='tree'),
+                   CellView(column=1, row=0, kind='empty'))))
+
+        rows = grid.rows(model)
+
+        self.assertEqual(rows['mode'], 'svg')
+        self.assertEqual(len(rows['cells']), 2)
+        self.assertEqual(len(rows['cells'][0]['points'].split()), 6)
+        self.assertIn('x', rows['cells'][0])
+        self.assertIn('y', rows['cells'][0])
+        _x, _y, width, height = (float(value)
+                                for value in rows['view_box'].split())
+        self.assertGreater(max(width, height), 100)
+        self.assertLessEqual(max(width, height), 1200)
+
+    def test_custom_polygon_points_are_preserved(self):
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, cells=(
+                CellView(column=0, row=0, kind='tree',
+                         points=((0, 0), (2, 0), (2, 2), (0, 2))),)))
+
+        rows = grid.rows(model)
+
+        self.assertEqual(rows['mode'], 'svg')
+        self.assertEqual(len(rows['cells'][0]['points'].split()), 4)
+
+    def test_an_edge_keeps_all_owners_and_draws_a_lane_for_each(self):
+        model = RenderModel(board=GridView(
+            columns=2, rows=1, cells=(
+                CellView(column=0, row=0, kind='tree'),
+                CellView(column=1, row=0, kind='empty')),
+            edges=(GridEdgeView(source=(0, 0), target=(1, 0),
+                                owners=(0, 1, 2, 3, 4, 5)),)))
+
+        rows = grid.rows(model)
+
+        self.assertEqual(rows['edges'][0]['owners'], [0, 1, 2, 3, 4, 5])
+        self.assertEqual([lane['owner'] for lane in rows['edges'][0]['lanes']],
+                         [0, 1, 2, 3, 4, 5])
+
+    def test_grid_edges_use_seat_colours(self):
+        model = RenderModel(
+            board=GridView(
+                columns=2, rows=2, hexes=True,
+                cells=(CellView(column=0, row=0, kind='tree'),
+                       CellView(column=1, row=1, kind='empty')),
+                edges=(GridEdgeView(source=(0, 0), target=(1, 1),
+                                    owners=(2,)),)),
+            seats=(SeatView(position=2, label='Red', color='red'),))
+        rows = grid.rows(model)
+
+        self.assertEqual(rows['edges'][0]['lanes'][0]['color'],
+                         'var(--bgb-seat-red)')
+        html = render_to_string('board/_grid.html', {'grid': rows})
+        self.assertIn('--lane-color: var(--bgb-seat-red)', html)
+
+    def test_a_custom_hex_colour_is_used_for_grid_edges(self):
+        model = RenderModel(
+            board=GridView(
+                columns=2, rows=2, hexes=True,
+                cells=(CellView(column=0, row=0, kind='tree'),
+                       CellView(column=1, row=1, kind='empty')),
+                edges=(GridEdgeView(source=(0, 0), target=(1, 1),
+                                    owners=(2,)),)),
+            seats=(SeatView(position=2, label='Moss',
+                            color='#7b4bb7'),))
+        rows = grid.rows(model)
+
+        self.assertEqual(rows['edges'][0]['lanes'][0]['color'], '#7b4bb7')
+        html = render_to_string('board/_grid.html', {'grid': rows})
+        self.assertIn('--lane-color: #7b4bb7', html)
+
+    def test_an_unknown_colour_uses_the_positional_fallback(self):
+        model = RenderModel(
+            board=GridView(
+                columns=2, rows=2, hexes=True,
+                cells=(CellView(column=0, row=0, kind='tree'),
+                       CellView(column=1, row=1, kind='empty')),
+                edges=(GridEdgeView(source=(0, 0), target=(1, 1),
+                                    owners=(2,)),)),
+            seats=(SeatView(position=2, label='Moss', color='moss'),))
+
+        rows = grid.rows(model)
+
+        self.assertEqual(rows['edges'][0]['lanes'][0]['color'],
+                         'var(--bgb-seat-green)')
+
+    def test_table_tokens_use_the_seat_colour(self):
+        model = RenderModel(
+            board=GridView(
+                columns=1, rows=1,
+                cells=(CellView(column=0, row=0, kind='tree',
+                                tokens=(TokenView(node='0,0', label='G1',
+                                                  owner=0),)),)),
+            seats=(SeatView(position=0, label='Blue', color='blue'),))
+
+        rows = grid.rows(model)
+
+        self.assertEqual(
+            rows['cells'][0][0]['tokens'][0]['color'],
+            'var(--bgb-seat-blue)')
+        html = render_to_string('board/_grid.html', {'grid': rows})
+        self.assertIn('--token-color: var(--bgb-seat-blue)', html)
+
+    def test_the_grid_template_renders_svg_edges_and_tokens(self):
+        model = RenderModel(board=GridView(
+            columns=2, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, kind='tree',
+                            tokens=(TokenView(node='0,0', label='G1',
+                                              owner=0),)),
+                   CellView(column=1, row=1, kind='empty')),
+            edges=(GridEdgeView(source=(0, 0), target=(1, 1),
+                                kind='path', owners=(0, 1, 2, 3)),)))
+        rows = grid.rows(model)
+
+        html = render_to_string('board/_grid.html', {'grid': rows})
+
+        self.assertIn('board-grid-svg', html)
+        self.assertIn('board-grid-polygon', html)
+        self.assertIn('board-grid-edge-lane', html)
+        self.assertIn('owner-3', html)
+
     def test_the_grid_template_marks_each_kind_and_meeple(self):
         rows = {
             'columns': 2, 'rows': 1, 'hexes': False,
@@ -115,6 +246,24 @@ class GraphRowTests(SimpleTestCase):
         self.assertEqual(rows['nodes'][0]['tokens'][0]['label'], '1')
         self.assertEqual(rows['edges'][0]['label'], 'road')
         self.assertEqual(rows['edges'][0]['owners'], (0,))
+
+    def test_graph_edges_and_tokens_use_the_seat_colour(self):
+        model = RenderModel(
+            board=GraphView(
+                nodes=(GraphNodeView('a', 'A', 0, 0),
+                       GraphNodeView('b', 'B', 10, 0)),
+                edges=(GraphEdgeView('a', 'b', kind='path', owners=(0,)),),
+                tokens=(TokenView('a', '1', 0),)),
+            seats=(SeatView(position=0, label='Moss',
+                            color='#7b4bb7'),))
+
+        rows = graph.rows(model)
+
+        self.assertEqual(rows['edges'][0]['color'], '#7b4bb7')
+        self.assertEqual(rows['nodes'][0]['tokens'][0]['color'], '#7b4bb7')
+        html = render_to_string('board/_graph.html', {'graph': rows})
+        self.assertIn('--edge-color: #7b4bb7', html)
+        self.assertIn('--token-color: #7b4bb7', html)
 
     def test_a_single_position_uses_a_circular_fallback(self):
         model = self.model((GraphNodeView('a', 'A'), GraphNodeView('b', 'B')))

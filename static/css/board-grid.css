@@ -1,0 +1,154 @@
+/* Grid boards, as shown by games that render a GridView. */
+
+/* Square grids rendered as a table. */
+.board-grid {
+  display: grid;
+  grid-template-columns: 1.75rem repeat(var(--columns), minmax(2rem, 1fr));
+  gap: .3rem;
+  max-width: 32rem;
+}
+
+.board-grid-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bs-secondary-color);
+  font-size: .7rem;
+  font-weight: 600;
+}
+
+.board-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .35rem;
+  background: var(--bs-body-bg);
+  font-size: .7rem;
+}
+
+.board-cell.kind-hidden {
+  background: repeating-linear-gradient(45deg, #eef0f4 0 4px,
+                                         #f8f9fa 4px 8px);
+}
+
+.board-cell.kind-cache {
+  background: #fff3cd;
+}
+
+.board-cell.kind-objective {
+  background: #d1e7dd;
+}
+
+.board-marker {
+  font-weight: 700;
+}
+
+.board-label {
+  position: absolute;
+  right: .15rem;
+  bottom: .1rem;
+  max-width: 90%;
+  overflow: hidden;
+  color: var(--bs-secondary-color);
+  font-size: .55rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--token-color, var(--bs-secondary));
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Polygon and hex grids rendered as SVG. */
+.board-grid-svg {
+  max-width: 48rem;
+}
+
+.board-grid-svg-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  border-radius: .5rem;
+  background: var(--bgb-board-bg);
+}
+
+.board-grid-polygon {
+  fill: var(--bs-body-bg);
+  stroke: var(--bs-border-color);
+  stroke-width: 1.5;
+}
+
+.board-grid-cell.kind-hidden .board-grid-polygon {
+  fill: #eef0f4;
+}
+
+.board-grid-cell.kind-cache .board-grid-polygon {
+  fill: #fff3cd;
+}
+
+.board-grid-cell.kind-objective .board-grid-polygon {
+  fill: #d1e7dd;
+}
+
+.board-grid-marker,
+.board-grid-label,
+.board-grid-token text,
+.board-grid-edge-label {
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+.board-grid-marker {
+  fill: #212529;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.board-grid-label {
+  fill: var(--bs-secondary-color);
+  font-size: 11px;
+}
+
+.board-grid-token circle {
+  fill: var(--token-color, var(--bs-secondary));
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.board-grid-token text {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.board-grid-edge-lane {
+  fill: none;
+  stroke: var(--lane-color, #adb5bd);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.board-grid-edge.kind-path .board-grid-edge-lane {
+  stroke: var(--lane-color, #6c757d);
+}
+
+.board-grid-edge-label {
+  fill: #495057;
+  font-size: 12px;
+}

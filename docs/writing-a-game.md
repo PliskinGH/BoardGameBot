@@ -24,7 +24,7 @@ my-game/
 name = "my-game"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = ["bgb-engine>=0.1,<0.2"]
+dependencies = ["bgb-engine>=0.2,<0.3"]
 
 [project.entry-points."boardgamebot.games"]
 my-game = "my_game:MyGame"
@@ -284,11 +284,53 @@ Use `ZoneView` and `CardView` for hands and other card piles. `SeatView` carries
 public seat labels, active state and counters. `CounterView` carries a named
 counter across seats.
 
+`SeatView.color` is a web display hint for that seat's edges and tokens. Use a
+named host colour (`blue`, `beige`, `orange`, `green`, `red`, `teal`, `purple`)
+or a hex colour such as `#7b4bb7`. An empty or unknown value uses a colour based
+on the seat position. Custom colours need no host CSS change.
+
 ### Grid boards
 
-Use `GridView` and `CellView` for square or hex boards. Each cell has a column,
-row, kind, optional label and optional tokens. The host has a grid renderer for
-the web page.
+Use `GridView`, `CellView` and `GridEdgeView` for square, hex or polygon
+boards. Each cell has a column, row, kind, optional label and optional tokens.
+`columns` and `rows` are coordinate bounds; only supplied cells are drawn.
+
+The host renders a plain square grid as an HTML table. If `hexes=True`, a cell
+has `points`, or the grid has edges, it renders an SVG board instead.
+
+`hexes=True` defaults to flat-top hexagons. Set `hex_orientation='pointy'`
+for pointy-top, odd-r coordinates. A cell without `points` gets a regular
+hexagon in the selected orientation; a cell with `points` uses those layout
+points as its polygon outline. Square cells without points also get an outline
+when an edge or another cell requires SVG output.
+
+`GridEdgeView` describes a border. `source` and `target` are cell coordinate
+pairs, and optional `points` give the border/path polyline. When points are
+omitted, the host derives the shared border of two regular square or hex
+cells. `owners` is an open tuple; the renderer draws one lane for every owner,
+so an edge can carry more than two paths.
+
+```python
+from bgb_engine import CellView, GridEdgeView, GridView
+
+board = GridView(
+    columns=2, rows=1, hexes=True,
+    cells=(
+        CellView(0, 0, kind='tree'),
+        CellView(1, 0, kind='empty'),
+    ),
+    edges=(
+        GridEdgeView(source=(0, 0), target=(1, 0), kind='path',
+                     owners=(0, 1, 2)),
+    ),
+)
+```
+
+For an irregular tile, pass its outline in layout units:
+
+```python
+CellView(0, 0, kind='tree', points=((0, 0), (2, 0), (2, 2), (0, 2)))
+```
 
 ### Graph boards
 

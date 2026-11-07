@@ -87,6 +87,7 @@ The test runner builds and drops a test database from the migration files. `test
 - Games advertise `private` and mark their private `ZoneView`s; `board/queries` renders final standings from `summary` on a finished match. `Param.labels` supplies display labels while stored values stay unchanged.
 - `Match.host`, `Seat.player` and `Action.actor` are `SET_NULL`; deleting a player keeps the seat and the log.
 - Localization: `gettext_lazy as _` in Python and `{% translate %}`/`{% blocktranslate %}` in templates. Engine content and service error messages stay English.
+- Web styles are split by purpose under `static/css`: `theme.css` (palette tokens), `site.css` (global shell), `match.css` (match sections), `board-grid.css` and `board-graph.css`. `base.html` loads the first two; `match.html` loads the board styles through `{% block media %}`. Seat colours resolve in `board/renderers/colors.py` to CSS variables or validated hex values and reach templates as `--lane-color`, `--edge-color` and `--token-color`; CSS does not hold a colour-name palette.
 
 ## Database and migrations
 

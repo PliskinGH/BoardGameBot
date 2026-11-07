@@ -1,8 +1,10 @@
 """Tests for the engine primitives, none of which touch the database."""
 
+import json
+from dataclasses import asdict
 from unittest import TestCase
 
-from bgb_engine.base import PendingRef
+from bgb_engine.base import (CellView, GridEdgeView, GridView, PendingRef)
 from bgb_engine.primitives.counters import Counters
 from bgb_engine.primitives.graph import BoardGraph
 from bgb_engine.primitives.grid import BoardGrid
@@ -117,6 +119,26 @@ class GridTests(TestCase):
     def test_a_grid_needs_cells(self):
         with self.assertRaises(ValueError):
             BoardGrid(columns=0, rows=1)
+
+
+class GridGeometryTests(TestCase):
+    def test_a_hex_grid_accepts_polygon_cells_and_edges(self):
+        view = GridView(
+            columns=2, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, kind='tree',
+                            points=((0, 0), (1, 0), (1, 1))),),
+            edges=(GridEdgeView(source=(0, 0), target=(1, 0),
+                                points=((1, 0), (1, 1)), kind='path',
+                                owners=(0, 1, 2, 3)),))
+
+        self.assertEqual(len(view.cells[0].points), 3)
+        self.assertEqual(view.edges[0].owners, (0, 1, 2, 3))
+        json.dumps(asdict(view))
+
+    def test_grid_edges_allow_more_than_two_owners(self):
+        edge = GridEdgeView(owners=(0, 1, 2, 3, 4, 5))
+
+        self.assertEqual(edge.owners, (0, 1, 2, 3, 4, 5))
 
 
 class CounterTests(TestCase):

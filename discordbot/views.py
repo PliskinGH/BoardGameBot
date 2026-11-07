@@ -532,8 +532,7 @@ class MatchFormButton(discord.ui.DynamicItem[discord.ui.Button[Any]],
     """Open the form of an action that needs several arguments."""
 
     def __init__(self, pk: int, token: str, nonce: str, index: int,
-                 label: str, option: ActionOption | None = None,
-                 model: RenderModel | None = None) -> None:
+                 label: str) -> None:
         super().__init__(discord.ui.Button(
             label=embeds.clip(label or '\u200b', BUTTON_LABEL_LIMIT),
             style=discord.ButtonStyle.secondary,
@@ -542,8 +541,6 @@ class MatchFormButton(discord.ui.DynamicItem[discord.ui.Button[Any]],
         self.token = token
         self.nonce = nonce
         self.index = index
-        self.option = option
-        self.model = model
 
     @classmethod
     async def from_custom_id(
@@ -554,12 +551,19 @@ class MatchFormButton(discord.ui.DynamicItem[discord.ui.Button[Any]],
                    int(match['index']), '')
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if self.option is None or self.model is None:
+        loaded = await _load(interaction, self.pk)
+        if loaded is None:
+            return
+        match, player = loaded
+        position = await db.run_db(viewer_position, match, player)
+        model = await db.run_db(render_model, match, player)
+        if (position is None or panel_token(match, model, position) != self.token
+                or not 0 <= self.index < len(model.actions)):
             await replies.reply(interaction, content=_stale())
             return
         await interaction.response.send_modal(
             ParamModal(self.pk, self.token, self.nonce, panel_nonce(),
-                       self.index, self.option, self.model))
+                       self.index, model.actions[self.index], model))
 
 
 class ParamModal(discord.ui.Modal):
@@ -643,8 +647,7 @@ def panel_view(match: Match, model: RenderModel,
                 options=parameter_options(model, param))))
         else:
             view.add_item(discord.ui.ActionRow(MatchFormButton(
-                match.pk, token, nonce, index, option.label, option=option,
-                model=model)))
+                match.pk, token, nonce, index, option.label)))
     return view
 
 

@@ -1,4 +1,5 @@
 {% load i18n %}
+{% if grid.mode == 'svg' %}{% include 'board/_grid_svg.html' %}{% else %}
 <div class="board-grid mb-3" style="--columns: {{ grid.columns }};"
      role="grid" aria-label="{% translate 'Board' %}">
   <div class="board-grid-heading board-grid-corner" aria-hidden="true"></div>
@@ -14,8 +15,10 @@
     {% if cell.kind == 'cache' %}<span class="board-marker" aria-hidden="true">C</span>
     {% elif cell.kind == 'objective' %}<span class="board-marker" aria-hidden="true">★</span>{% endif %}
     {% if cell.label %}<span class="board-label">{{ cell.label }}</span>{% endif %}
-    {% for token in cell.tokens %}<span class="board-token">{{ token.label }}</span>{% endfor %}
+    {% for token in cell.tokens %}<span class="board-token"
+          {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>{{ token.label }}</span>{% endfor %}
   </div>
   {% endfor %}
   {% endfor %}
 </div>
+{% endif %}

@@ -72,18 +72,107 @@
   font-weight: 700;
 }
 
+.board-token-count {
+  color: var(--bs-secondary-color);
+  font-size: .65rem;
+  font-weight: 600;
+}
+
 /* Polygon and hex grids rendered as SVG. */
 .board-grid-svg {
   max-width: 48rem;
 }
 
+.board-grid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-bottom: .5rem;
+}
+
+.board-grid-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+
+.board-grid-zoom {
+  min-width: 3.5rem;
+  color: var(--bs-secondary-color);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.board-grid-hint {
+  flex: 1 1 14rem;
+}
+
+.board-grid-stage {
+  position: relative;
+}
+
+.board-grid-detail-anchor {
+  position: sticky;
+  top: .5rem;
+  z-index: 3;
+  height: 0;
+  pointer-events: none;
+}
+
+.board-grid-detail {
+  width: max-content;
+  max-width: min(24rem, calc(100% - 1rem));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .75rem;
+  margin: 0;
+  padding: .5rem .75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .5rem;
+  background: var(--bs-body-bg);
+  box-shadow: 0 .25rem .75rem rgb(0 0 0 / 15%);
+}
+
+.board-grid-detail[hidden],
+.board-grid-toolbar[hidden] {
+  display: none;
+}
+
+.board-grid-detail-title {
+  font-weight: 600;
+}
+
+.board-grid-detail-meta {
+  color: var(--bs-secondary-color);
+}
+
+.board-grid-svg-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+}
+
 .board-grid-svg-board {
   display: block;
-  width: 100%;
+  width: calc(100% * var(--board-scale, 1));
   height: auto;
+  max-width: none;
   overflow: visible;
   border-radius: .5rem;
   background: var(--bgb-board-bg);
+}
+
+.board-grid-cell {
+  cursor: pointer;
+  outline: none;
+}
+
+.board-grid-cell:focus-visible .board-grid-polygon {
+  stroke: var(--bs-emphasis-color);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
 }
 
 .board-grid-polygon {
@@ -115,13 +204,13 @@
 
 .board-grid-marker {
   fill: #212529;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
 }
 
 .board-grid-label {
   fill: var(--bs-secondary-color);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .board-grid-token circle {
@@ -132,8 +221,15 @@
 
 .board-grid-token text {
   fill: #fff;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
+}
+
+.board-grid-token .board-grid-token-count {
+  fill: var(--bs-body-color);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: start;
 }
 
 .board-grid-edge-lane {

@@ -50,7 +50,7 @@ Log in with Discord to see:
 - the matches you hold a seat in;
 - the servers you manage, with a button that invites the bot to each one.
 
-A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information; nobody sees another seat's private state. The page refreshes by itself while it is open.
+A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information; nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
 
 A server can make its matches public. Set **public display** on the server in the Django admin (`/admin/`); visitors who are not logged in then see the public state only, never a hand. Without it, a match page asks for a Discord login.
 

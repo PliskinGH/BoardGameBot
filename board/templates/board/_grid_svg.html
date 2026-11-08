@@ -1,41 +1,79 @@
 {% load i18n %}
-<div class="board-grid-svg mb-3">
-  <svg class="board-grid-svg-board" viewBox="{{ grid.view_box }}"
-       role="img" aria-label="{% translate 'Board' %}">
-    <g class="board-grid-cells">
-      {% for cell in grid.cells %}
-      <g class="board-grid-cell kind-{{ cell.kind }}{% for token in cell.tokens %} token-owner-{{ token.owner }}{% endfor %}">
-        <polygon class="board-grid-polygon" points="{{ cell.points }}">
-          {% if cell.label %}<title>{{ cell.label }}</title>
-          {% else %}<title>{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}</title>{% endif %}
-        </polygon>
-        {% if cell.kind == 'cache' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">C</text>
-        {% elif cell.kind == 'objective' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">★</text>{% endif %}
-        {% if cell.label %}<text class="board-grid-label" x="{{ cell.x }}" y="{{ cell.label_y }}">{{ cell.label }}</text>{% endif %}
-        {% for token in cell.tokens %}
-        <g class="board-grid-token{% if token.owner is not None %} token-owner-{{ token.owner }}{% endif %}"
-           {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>
-          <circle cx="{{ token.x }}" cy="{{ token.y }}" r="12">
-            {% if token.label %}<title>{{ token.label }}</title>{% endif %}
-          </circle>
-          {% if token.label %}<text x="{{ token.x }}" y="{{ token.y }}">{{ token.label }}</text>{% endif %}
+<div class="board-grid-svg mb-3" data-board-grid>
+  <div class="board-grid-toolbar" data-board-toolbar hidden>
+    <div class="board-grid-toolbar-group" role="group"
+         aria-label="{% translate 'Board zoom' %}">
+      <button type="button" class="btn btn-sm btn-outline-secondary"
+              data-board-zoom-out
+              aria-label="{% translate 'Zoom out' %}">−</button>
+      <output class="board-grid-zoom" data-board-zoom-output
+              aria-live="polite">100%</output>
+      <button type="button" class="btn btn-sm btn-outline-secondary"
+              data-board-zoom-in
+              aria-label="{% translate 'Zoom in' %}">+</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary"
+              data-board-zoom-reset>{% translate "Reset" %}</button>
+    </div>
+    <p class="board-grid-hint small text-body-secondary mb-0">
+      {% translate "Select a cell to read it, or enlarge the board." %}
+    </p>
+  </div>
+  <div class="board-grid-stage">
+    <div class="board-grid-detail-anchor">
+      <div class="board-grid-detail" data-board-detail role="status"
+           aria-live="polite" hidden>
+        <span class="board-grid-detail-title" data-board-detail-title></span>
+        <span class="board-grid-detail-meta" data-board-detail-meta></span>
+      </div>
+    </div>
+    <div class="board-grid-svg-scroll" data-board-scroll>
+    <svg class="board-grid-svg-board" id="board-grid-svg"
+         viewBox="{{ grid.view_box }}" role="group"
+         aria-label="{% translate 'Board' %}" data-board-svg>
+      <g class="board-grid-cells">
+        {% for cell in grid.cells %}
+        <g class="board-grid-cell kind-{{ cell.kind }}{% for token in cell.tokens %} token-owner-{{ token.owner }}{% endfor %}"
+           tabindex="0" role="button" aria-pressed="false"
+           aria-label="{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}{% if cell.label %}: {{ cell.label }}{% endif %}{% for token in cell.tokens %}; {{ token.detail|default:token.label }}{% endfor %}"
+           data-cell-id="{{ cell.column }}:{{ cell.row }}"
+           data-cell-label="{% if cell.label %}{{ cell.label }}{% else %}{% translate 'Empty cell' %}{% endif %}"
+           data-cell-position="{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}"
+           data-cell-kind="{{ cell.kind }}"
+           data-cell-tokens="{% for token in cell.tokens %}{{ token.detail|default:token.label }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+          <polygon class="board-grid-polygon" points="{{ cell.points }}">
+            {% if cell.label %}<title>{{ cell.label }}</title>
+            {% else %}<title>{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}</title>{% endif %}
+          </polygon>
+          {% if cell.kind == 'cache' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">C</text>
+          {% elif cell.kind == 'objective' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">★</text>{% endif %}
+          {% if cell.label %}<text class="board-grid-label" x="{{ cell.x }}" y="{{ cell.label_y }}">{{ cell.label }}</text>{% endif %}
+          {% for token in cell.tokens %}
+          <g class="board-grid-token{% if token.owner is not None %} token-owner-{{ token.owner }}{% endif %}"
+             {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>
+            <circle cx="{{ token.x }}" cy="{{ token.y }}" r="16">
+              {% if token.label %}<title>{{ token.detail|default:token.label }}</title>{% endif %}
+            </circle>
+            {% if token.label %}<text x="{{ token.x }}" y="{{ token.y }}">{{ token.label }}</text>{% endif %}
+            {% if token.count > 1 %}<text class="board-grid-token-count" x="{{ token.x }}" y="{{ token.y }}" dx="18" aria-hidden="true">x {{ token.count }}</text>{% endif %}
+          </g>
+          {% endfor %}
         </g>
         {% endfor %}
       </g>
-      {% endfor %}
-    </g>
-    <g class="board-grid-edges">
-      {% for edge in grid.edges %}
-      <g class="board-grid-edge{% if edge.kind %} kind-{{ edge.kind }}{% endif %}">
-        {% for lane in edge.lanes %}
-        <polyline class="board-grid-edge-lane{% if lane.owner is not None %} owner-{{ lane.owner }}{% endif %}"
-                  {% if lane.color %}style="--lane-color: {{ lane.color }}"{% endif %} points="{{ lane.points }}">
-          {% if edge.label %}<title>{{ edge.label }}</title>{% endif %}
-        </polyline>
+      <g class="board-grid-edges">
+        {% for edge in grid.edges %}
+        <g class="board-grid-edge{% if edge.kind %} kind-{{ edge.kind }}{% endif %}">
+          {% for lane in edge.lanes %}
+          <polyline class="board-grid-edge-lane{% if lane.owner is not None %} owner-{{ lane.owner }}{% endif %}"
+                    {% if lane.color %}style="--lane-color: {{ lane.color }}"{% endif %} points="{{ lane.points }}">
+            {% if edge.label %}<title>{{ edge.label }}</title>{% endif %}
+          </polyline>
+          {% endfor %}
+          {% if edge.label %}<text class="board-grid-edge-label" x="{{ edge.label_x }}" y="{{ edge.label_y }}">{{ edge.label }}</text>{% endif %}
+        </g>
         {% endfor %}
-        {% if edge.label %}<text class="board-grid-edge-label" x="{{ edge.label_x }}" y="{{ edge.label_y }}">{{ edge.label }}</text>{% endif %}
       </g>
-      {% endfor %}
-    </g>
-  </svg>
+    </svg>
+    </div>
+  </div>
 </div>

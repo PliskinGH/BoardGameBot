@@ -12,7 +12,7 @@ VIEW_WIDTH = 1000.0
 VIEW_HEIGHT = 700.0
 PADDING = 60.0
 CONTENT_SIZE = 1000.0
-TOKEN_RADIUS = 16.0
+TOKEN_RADIUS = 22.0
 LANE_GAP = 5.0
 LANE_SIDE_GAP = 4.0
 VIEW_BOX = f'0 0 {int(VIEW_WIDTH)} {int(VIEW_HEIGHT)}'
@@ -54,6 +54,8 @@ def _table_rows(board: GridView,
                 'tokens': [{'node': token.node,
                             'label': token.label,
                             'owner': token.owner,
+                            'count': token.count,
+                            'detail': token.detail,
                             'color': color_for(colours, token.owner)}
                            for token in cell.tokens] if cell else [],
             })
@@ -226,6 +228,8 @@ def _token_rows(tokens: tuple[TokenView, ...],
             'node': token.node,
             'label': token.label,
             'owner': token.owner,
+            'count': token.count,
+            'detail': token.detail,
             'color': color_for(colours or {}, token.owner),
             'x': round(centre[0] + offset_x, 2),
             'y': round(centre[1] + offset_y, 2),

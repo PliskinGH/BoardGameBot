@@ -197,6 +197,49 @@ class GridRowTests(SimpleTestCase):
         self.assertIn('board-grid-edge-lane', html)
         self.assertIn('owner-3', html)
 
+    def test_a_hex_grid_offers_cell_details_and_zoom_controls(self):
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, label='Oak tree',
+                            kind='tree',
+                            tokens=(TokenView(node='0,0', label='N1',
+                                              owner=0),)),)))
+
+        html = render_to_string('board/_grid.html',
+                                {'grid': grid.rows(model)})
+
+        self.assertIn('data-board-grid', html)
+        self.assertIn('board-grid-stage', html)
+        self.assertIn('board-grid-detail-anchor', html)
+        self.assertIn('data-board-zoom-in', html)
+        self.assertIn('data-board-zoom-out', html)
+        self.assertIn('data-board-detail', html)
+        self.assertIn('tabindex="0"', html)
+        self.assertIn('data-cell-id="0:0"', html)
+        self.assertIn('data-cell-label="Oak tree"', html)
+        self.assertIn('data-cell-position="Column 1, row 1"', html)
+        self.assertIn('data-cell-tokens="N1"', html)
+        self.assertIn('role="group"', html)
+
+    def test_quantity_tokens_render_a_suffix_and_detail(self):
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, kind='cave',
+                            tokens=(TokenView(node='0,0', label='S',
+                                              count=3,
+                                              detail='3 Spores'),)),)))
+
+        rows = grid.rows(model)
+        token = rows['cells'][0]['tokens'][0]
+        html = render_to_string('board/_grid.html', {'grid': rows})
+
+        self.assertEqual(token['count'], 3)
+        self.assertEqual(token['detail'], '3 Spores')
+        self.assertIn('data-cell-tokens="3 Spores"', html)
+        self.assertIn('class="board-grid-token-count"', html)
+        self.assertIn('x 3', html)
+        self.assertIn('r="16"', html)
+
     def test_the_grid_template_marks_each_kind_and_meeple(self):
         rows = {
             'columns': 2, 'rows': 1, 'hexes': False,
@@ -370,6 +413,15 @@ class SeatRowTests(SimpleTestCase):
             'position': 0, 'label': 'Wendy', 'is_active': True,
             'eliminated': False, 'counters': {'coins': 3},
             'hidden_cards': 2}])
+
+    def test_the_active_badge_follows_the_seat_label(self):
+        model = RenderModel(seats=(SeatView(
+            position=0, label='Wendy', is_active=True),))
+
+        html = render_to_string('board/_seats.html',
+                                {'seats': seats.rows(model)})
+
+        self.assertLess(html.index('Wendy'), html.index('Playing'))
 
 
 class LogTests(TestCase):

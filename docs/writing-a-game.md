@@ -356,6 +356,10 @@ accept an optional label and owner seats. The engine does not render a graph;
 the host decides how the board is displayed. The current web display renders
 graph boards, while the Discord board shows status, seats and the action log.
 
+`TokenView` accepts optional `count` and `detail` fields. `count` is shown as a
+quantity suffix when it is greater than one, and `detail` is the plain text for
+the token in a readable cell detail.
+
 ## Determinism
 
 A match is replayable from its seed. Use the engine helpers instead of the
@@ -446,11 +450,11 @@ Run the package tests with `python -m unittest` or your configured test runner.
 
 The repository includes three original reference games:
 
-- [Card Sample Game](sample-games.md#card-sample-game) — hands, a hidden deck,
+- [Card Sample Game](sample-games.md#card-sample-game): hands, a hidden deck,
   counters and a pending choice.
-- [Grid Sample Game](sample-games.md#grid-sample-game) — a grid board with
+- [Grid Sample Game](sample-games.md#grid-sample-game): a grid board with
   hidden cells and scoring.
-- [Graph Sample Game](sample-games.md#graph-sample-game) — a graph board with
+- [Graph Sample Game](sample-games.md#graph-sample-game): a graph board with
   paths, tokens and a finish condition.
 
 Read their definitions in `bgb_engine.examples` for working implementations.

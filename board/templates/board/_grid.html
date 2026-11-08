@@ -16,7 +16,8 @@
     {% elif cell.kind == 'objective' %}<span class="board-marker" aria-hidden="true">★</span>{% endif %}
     {% if cell.label %}<span class="board-label">{{ cell.label }}</span>{% endif %}
     {% for token in cell.tokens %}<span class="board-token"
-          {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>{{ token.label }}</span>{% endfor %}
+          title="{{ token.detail|default:token.label }}"
+          {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>{{ token.label }}</span>{% if token.count > 1 %}<span class="board-token-count">x {{ token.count }}</span>{% endif %}{% endfor %}
   </div>
   {% endfor %}
   {% endfor %}

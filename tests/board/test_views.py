@@ -182,8 +182,8 @@ class MatchPageTests(TestCase):
     def test_the_page_does_not_use_em_dashes_or_dots(self):
         response = self.client.get(match_url(self.match))
 
-        self.assertNotContains(response, '—')
-        self.assertNotContains(response, '·')
+        self.assertNotContains(response, '\N{EM DASH}')
+        self.assertNotContains(response, '\N{MIDDLE DOT}')
 
     def test_a_match_in_setup_waits_for_players(self):
         waiting = matches.create_match(
@@ -248,6 +248,9 @@ class GridBoardTests(TestCase):
         self.assertContains(response, 'class="board-grid')
         self.assertContains(response, 'kind-hidden')
         self.assertContains(response, 'Grid Sample Game')
+        content = response.content.decode()
+        self.assertLess(content.index('bootstrap.bundle.min.js'),
+                        content.index('js/board-grid.js'))
 
     def test_a_card_match_has_no_grid(self):
         match, players = started_match()

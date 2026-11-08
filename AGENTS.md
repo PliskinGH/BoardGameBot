@@ -1,4 +1,4 @@
-# BoardGameBot — developer guide
+# BoardGameBot: developer guide
 
 BoardGameBot runs asynchronous, turn-based board games in a Discord channel and shows each table on a Django web page. The README covers playing and hosting; this guide covers the code.
 
@@ -88,7 +88,8 @@ The test runner builds and drops a test database from the migration files. `test
 - `Match.host`, `Seat.player` and `Action.actor` are `SET_NULL`; deleting a player keeps the seat and the log.
 - A player normally holds one seat; `/match fill` lets a server manager or Django superuser take every free seat for solo testing. Actions and views resolve that player's pending seat, then active seat, then first owned seat.
 - Localization: `gettext_lazy as _` in Python and `{% translate %}`/`{% blocktranslate %}` in templates. Engine content and service error messages stay English.
-- Web styles are split by purpose under `static/css`: `theme.css` (palette tokens), `site.css` (global shell), `match.css` (match sections), `board-grid.css` and `board-graph.css`. `base.html` loads the first two; `match.html` loads the board styles through `{% block media %}`. Seat colours resolve in `board/renderers/colors.py` to CSS variables or validated hex values and reach templates as `--lane-color`, `--edge-color` and `--token-color`; CSS does not hold a colour-name palette.
+- Web styles are split by purpose under `static/css`: `theme.css` (palette tokens), `site.css` (global shell), `match.css` (match sections), `board-grid.css` and `board-graph.css`. `base.html` loads the first two; `match.html` loads the board styles through `{% block media_css %}` and scripts through `{% block media_js %}`. Seat colours resolve in `board/renderers/colors.py` to CSS variables or validated hex values and reach templates as `--lane-color`, `--edge-color` and `--token-color`; CSS does not hold a colour-name palette.
+- `static/js/board-grid.js` adds the SVG board zoom controls, browser page-zoom compensation and the selected-cell detail; it keeps that state across HTMX swaps.
 
 ## Database and migrations
 

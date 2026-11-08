@@ -69,8 +69,8 @@ class BoardEmbedTests(TestCase):
         self.assertIn('private info', embed.title)
         self.assertIn('ZEBRA', text)
         self.assertNotIn('UNICORN', text)
-        self.assertNotIn('—', text)
-        self.assertNotIn('·', text)
+        self.assertNotIn('\N{EM DASH}', text)
+        self.assertNotIn('\N{MIDDLE DOT}', text)
 
     def test_the_recap_lists_the_scores(self):
         embed = embeds.recap_embed(

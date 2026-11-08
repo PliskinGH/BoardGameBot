@@ -7,9 +7,9 @@
       {% for seat in seats %}
       <li class="list-group-item d-flex justify-content-between align-items-center gap-2 px-0">
         <span>
-          {% if seat.is_active %}<span class="badge text-bg-primary">{% translate "Playing" %}</span>{% endif %}
           {{ seat.label }}
-          {% if seat.eliminated %}<span class="badge text-bg-secondary">{% translate "Out" %}</span>{% endif %}
+          {% if seat.is_active %}<span class="badge text-bg-primary ms-1">{% translate "Playing" %}</span>{% endif %}
+          {% if seat.eliminated %}<span class="badge text-bg-secondary ms-1">{% translate "Out" %}</span>{% endif %}
         </span>
         <span class="text-body-secondary">
           {% for key, value in seat.counters.items %}{{ key|capfirst }}: {{ value }}{% if not forloop.last %}, {% endif %}{% endfor %}

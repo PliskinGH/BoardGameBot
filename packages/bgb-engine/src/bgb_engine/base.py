@@ -218,6 +218,8 @@ class TokenView:
     node: str
     label: str = ''
     owner: int | None = None
+    count: int = 1
+    detail: str = ''
 
 
 @dataclass(frozen=True)

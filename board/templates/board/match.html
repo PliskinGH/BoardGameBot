@@ -6,10 +6,14 @@
 {% include 'core/meta.html' with page_title=match_title description=description site_title=site_title %}
 {% endblock %}
 
-{% block media %}
+{% block media_css %}
 <link rel="stylesheet" href="{% static 'css/match.css' %}">
 <link rel="stylesheet" href="{% static 'css/board-grid.css' %}">
 <link rel="stylesheet" href="{% static 'css/board-graph.css' %}">
+{% endblock %}
+
+{% block media_js %}
+<script src="{% static 'js/board-grid.js' %}"></script>
 {% endblock %}
 
 {% block content %}

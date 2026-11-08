@@ -318,6 +318,19 @@ class ApplyChoiceTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(self.match.version, 1)
         self.assertTrue(interaction.response.edits)
 
+    def test_a_panel_follows_the_next_seat_for_a_multi_seat_player(self):
+        self.match.seats.filter(position=1).update(player=self.player)
+        self.match.refresh_from_db()
+        token = self._token()
+        interaction = interaction_for(self.player, self.match)
+
+        asyncio.run(views.apply_choice(interaction, self.match.pk, token, NONCE,
+                                       0, {0: 0}))
+
+        self.match.refresh_from_db()
+        self.assertEqual(views.viewer_position(self.match, self.player), 1)
+        self.assertTrue(interaction.response.edits)
+
     def test_a_stale_panel_is_refused(self):
         token = self._token()
         play_first(self.match, self.player)

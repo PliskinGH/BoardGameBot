@@ -112,13 +112,18 @@ def needed_seats(match: Match) -> set[int]:
 def turn_mentions(match: Match, positions: set[int]) -> str:
     """Return mentions for newly needed seats, or an empty string."""
     mentions = []
+    mentioned: set[int] = set()
     seats = {seat.position: seat
              for seat in match.seats.select_related('player')}
     for position in sorted(positions):
         seat = seats.get(position)
-        if seat is None or seat.player is None:
+        if seat is None or seat.player is None or seat.player_id is None:
+            continue
+        player_id = seat.player_id
+        if player_id in mentioned:
             continue
         if seat.player.discord_user_id:
+            mentioned.add(player_id)
             mentions.append(f'<@{seat.player.discord_user_id}>')
     if not mentions:
         return ''
@@ -678,14 +683,16 @@ async def apply_choice(interaction: discord.Interaction, pk: int, token: str,
         params[param.key] = param.options[value_index]
     try:
         match = await db.run_db(actions.apply_action, match.pk, player,
-                                option.id, params, match.version)
+                                option.id, params, match.version,
+                                seat_position=position)
     except (ServiceError, IllegalAction) as error:
         await replies.reply(interaction, content=errors.refusal_text(error))
         return
+    new_position = await db.run_db(viewer_position, match, player)
     model = await db.run_db(render_model, match, player)
     await interaction.response.edit_message(
         view=panel_view(match, model,
-                        panel_token(match, model, position), nonce))
+                        panel_token(match, model, new_position), nonce))
 
 
 

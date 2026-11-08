@@ -11,6 +11,7 @@ from bgb_engine.base import Action as EngineAction
 from games.models import (Action, ActionSnapshot, Match, MatchStatus, Seat)
 from . import notifier
 
+from .actors import actor_seat
 from .contexts import context_for, definition_for
 from .errors import MatchClosed, NotASeat, StaleMatch, StaleRules
 from .outbox import enqueue
@@ -22,7 +23,8 @@ from .snapshots import capture
 @transaction.atomic
 def apply_action(match_id: int, actor: Player, action_id: str,
                  params: dict[str, Any] | None = None,
-                 expected_version: int | None = None) -> Match:
+                 expected_version: int | None = None, *,
+                 seat_position: int | None = None) -> Match:
     """Apply one action and persist everything it produced.
 
     The engine's ``IllegalAction`` and the service errors both leave the match
@@ -41,7 +43,12 @@ def apply_action(match_id: int, actor: Player, action_id: str,
                          f'v{definition.version}.')
     seats = list(match.seats.select_related('player').order_by('position'))
     by_position: dict[int, Seat] = {seat.position: seat for seat in seats}
-    seat = next((row for row in seats if row.player_id == actor.pk), None)
+    if seat_position is None:
+        seat = actor_seat(match, actor, seats)
+    else:
+        seat = by_position.get(seat_position)
+        if seat is not None and seat.player_id != actor.pk:
+            seat = None
     if seat is None:
         raise NotASeat('You hold no seat in this match.')
 

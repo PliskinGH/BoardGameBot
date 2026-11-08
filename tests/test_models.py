@@ -42,10 +42,9 @@ class MatchModelTests(SimpleTestCase):
         self.assertEqual(Match._meta.get_field('status').default,
                          MatchStatus.SETUP)
 
-    def test_a_seat_is_unique_per_position_and_per_player(self):
+    def test_a_seat_position_is_unique_per_match(self):
         names = {constraint.name for constraint in Seat._meta.constraints}
-        self.assertEqual(names,
-                         {'unique_seat_position', 'unique_seat_player'})
+        self.assertEqual(names, {'unique_seat_position'})
 
     def test_an_action_sequence_is_unique_per_match(self):
         names = {constraint.name for constraint in Action._meta.constraints}

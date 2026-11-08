@@ -19,7 +19,8 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 | Command | Effect |
 | --- | --- |
 | `/match new game:<game> [seats] [policy] [name]` | Opens a match in the channel, seats the caller, and posts its board. The caller is the host. |
-| `/match join` / `/match leave` | Takes or frees a seat before the start. |
+| `/match join` / `/match leave` | Takes or frees a seat before the start. One seat per player. |
+| `/match fill` | Fills every free seat with the caller, for testing a table alone (managers and superusers). |
 | `/match start` | Starts the table once every seat is taken (host or manager). |
 | `/match act` | Opens the caller's private move panel. |
 | `/match private` | Shows the private information of the caller's seat. |
@@ -38,7 +39,7 @@ player becomes active; a natural ending posts a recap.
 
 The player who opens a table is its host. The host may start, close, upgrade, and force-undo that match.
 
-A server manager may do the same for every match of that server. Managers are the people Discord allows to manage the server, plus anyone an existing manager adds with `/manager add`. The permission is granted automatically the first time a Discord server manager uses a match command or logs in to the web page.
+A server manager may do the same for every match of that server. Managers are the people Discord allows to manage the server, plus anyone an existing manager adds with `/manager add`. The permission is granted automatically the first time a Discord server manager uses a match command or logs in to the web page. Server managers and Django superusers may use `/match fill` to take every free seat themselves when testing a multi-player game.
 
 A manager who is still a Discord server administrator keeps the permission: remove their Discord permission first, then `/manager remove`, for that to stick. Superusers of the web admin manage every server.
 

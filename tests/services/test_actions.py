@@ -5,10 +5,37 @@ from unittest import mock
 from django.test import TestCase
 
 from bgb_engine.base import IllegalAction
+from core import permissions
 from games.models import Action, MatchStatus, OutboxMessage, PendingChoice
 from games.services import actions, matches
 from games.services.errors import MatchClosed, NotASeat, StaleMatch
+from games.services.projections import viewer_position
 from tests.factories import make_guild, make_player, play_first, started_match
+
+
+class MultiSeatActionTests(TestCase):
+    def setUp(self):
+        self.guild = make_guild()
+        self.admin = make_player('admin')
+        permissions.grant_manager(self.guild, self.admin)
+        self.match = matches.create_match(
+            guild=self.guild, channel_id=2, slug='card-sample-game',
+            player=self.admin, seats=4, seed=4)
+        matches.fill_match(self.match.pk, self.admin)
+        self.match = matches.start_match(self.match.pk, self.admin)
+
+    def test_actions_and_the_viewer_follow_the_active_seat(self):
+        self.assertEqual(viewer_position(self.match, self.admin), 0)
+
+        self.match = play_first(self.match, self.admin)
+        self.assertEqual(self.match.active_seat_id,
+                         self.match.seats.get(position=1).pk)
+        self.assertEqual(viewer_position(self.match, self.admin), 1)
+
+        self.match = play_first(self.match, self.admin)
+        self.assertEqual(self.match.active_seat_id,
+                         self.match.seats.get(position=2).pk)
+        self.assertEqual(viewer_position(self.match, self.admin), 2)
 
 
 class ApplyActionTests(TestCase):

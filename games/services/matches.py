@@ -18,7 +18,7 @@ from .contexts import (context_for, definition_for, definition_for_slug,
 from .errors import (AlreadySeated, MatchClosed, MatchFull, NotASeat,
                      SeatsOpen)
 from .outbox import enqueue
-from .permissions import require_host
+from .permissions import require_admin, require_host
 from .snapshots import capture
 
 
@@ -75,12 +75,15 @@ def remember_seat_name(match_id: int, player: Player,
     if not name:
         return None
     match = Match.objects.select_for_update().get(pk=match_id)
-    seat = match.seats.filter(player=player).first()
-    if seat is None or seat.display_name == name:
-        return seat
-    seat.display_name = name
-    seat.save(update_fields=['display_name'])
-    return seat
+    seats = list(match.seats.filter(player=player).order_by('position'))
+    if not seats:
+        return None
+    changed = [seat for seat in seats if seat.display_name != name]
+    for seat in changed:
+        seat.display_name = name
+    if changed:
+        Seat.objects.bulk_update(changed, ['display_name'])
+    return seats[0]
 
 
 def match_title(match: Match, game_name: str) -> str:
@@ -109,6 +112,27 @@ def join_match(match_id: int, player: Player, *,
     seat.save(update_fields=['player', 'display_name'])
     enqueue(match)
     return seat
+
+
+@transaction.atomic
+def fill_match(match_id: int, actor: Player, *,
+               seat_name: str = '') -> list[Seat]:
+    """Fill every free seat with the caller; server managers only."""
+    match = Match.objects.select_for_update().get(pk=match_id)
+    require_admin(match, actor)
+    if match.status != MatchStatus.SETUP:
+        raise MatchClosed('This match has already started.')
+    seats = list(
+        match.seats.filter(player__isnull=True).order_by('position'))
+    if not seats:
+        raise MatchFull('Every seat is taken.')
+    name = seat_name.strip()
+    for seat in seats:
+        seat.player = actor
+        seat.display_name = name
+    Seat.objects.bulk_update(seats, ['player', 'display_name'])
+    enqueue(match)
+    return seats
 
 
 @transaction.atomic

@@ -6,6 +6,7 @@ from core.models import Player
 from bgb_engine.base import Context, GameDefinition, RenderModel
 from games.models import Match
 
+from .actors import actor_seat
 from .contexts import context_for, definition_for
 
 
@@ -13,7 +14,7 @@ def viewer_position(match: Match, player: Player | None) -> int | None:
     """Return the seat position of ``player``, or ``None`` for a spectator."""
     if player is None:
         return None
-    seat = match.seats.filter(player=player).only('position').first()
+    seat = actor_seat(match, player)
     return seat.position if seat else None
 
 

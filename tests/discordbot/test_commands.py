@@ -105,6 +105,26 @@ class SeatingCommandTests(NoDiscordMixin, TransactionTestCase):
         seat = match.seats.get(position=1)
         self.assertEqual(seat.display_name, 'Guest name')
 
+    def test_a_manager_fills_every_free_seat(self):
+        match, _host, guest = setup_match()
+        interaction = interaction_for(guest, match, manage_guild=True)
+
+        run(MatchCog.fill, interaction, None)
+
+        self.assertEqual(match.seats.get(position=1).player, guest)
+        self.assertIn('Filled seats 2',
+                      interaction.followup.sent[0]['content'])
+
+    def test_an_ordinary_player_cannot_fill_seats(self):
+        match, _host, guest = setup_match()
+        interaction = interaction_for(guest, match)
+
+        run(MatchCog.fill, interaction, None)
+
+        self.assertIsNone(match.seats.get(position=1).player)
+        self.assertIn('server manager',
+                      interaction.followup.sent[0]['content'])
+
     def test_a_match_can_be_named_by_its_label(self):
         match, _host, guest = setup_match()
         interaction = interaction_for(guest, match)

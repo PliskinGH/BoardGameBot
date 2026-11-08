@@ -60,6 +60,10 @@ class NotHost(ServiceError):
     """The actor neither hosts this match nor manages its server."""
 
 
+class NotAdmin(ServiceError):
+    """The actor is neither a server manager nor a Django superuser."""
+
+
 class StaleRules(ServiceError):
     """The match was created for another version of the game rules."""
 

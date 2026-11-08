@@ -42,6 +42,14 @@ class OutOfTurnViewTests(NoDiscordMixin, TransactionTestCase):
             self.match.pk, self.players[0], option.id)
         return self.match
 
+    def test_a_player_holding_two_seats_is_mentioned_once(self):
+        self.match.seats.filter(position=1).update(player=self.players[0])
+        self.match.refresh_from_db()
+
+        mentions = views.turn_mentions(self.match, {0, 1})
+
+        self.assertEqual(mentions.count('<@42>'), 1)
+
     def test_only_the_pending_seat_is_needed_during_a_reaction(self):
         self.open_reaction()
 

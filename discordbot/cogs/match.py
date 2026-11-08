@@ -98,6 +98,29 @@ class MatchCog(commands.Cog):
         await replies.reply(interaction, content=str(
             _('Seat %(number)s is yours.') % {'number': seat.position + 1}))
 
+    @match.command(name='fill',
+                   description='Fill every free seat with you; managers only.')
+    @app_commands.guild_only()
+    @app_commands.describe(match='The match to fill.')
+    @app_commands.autocomplete(match=match_autocomplete)
+    async def fill(self, interaction: discord.Interaction,
+                   match: str | None = None) -> None:
+        """Seat the caller in every free seat for a solo test."""
+        await interaction.response.defer(ephemeral=True)
+        try:
+            row = await choices.resolve_match(interaction, match)
+            player = await db.player_for(interaction.user)
+            seats = await db.run_db(
+                matches.fill_match, row.pk, player,
+                seat_name=interaction.user.display_name)
+        except (ServiceError, errors.NoMatch) as error:
+            await replies.reply(interaction,
+                                content=errors.refusal_text(error))
+            return
+        numbers = ', '.join(str(seat.position + 1) for seat in seats)
+        await replies.reply(interaction, content=str(
+            _('Filled seats %(seats)s.') % {'seats': numbers}))
+
     @match.command(name='leave', description='Free your seat before the start.')
     @app_commands.guild_only()
     @app_commands.describe(match='The match to leave.')

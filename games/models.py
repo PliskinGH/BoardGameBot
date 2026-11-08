@@ -94,7 +94,7 @@ class Match(models.Model):
 
 
 class Seat(models.Model):
-    """One player's place at a table; ``player`` is empty until claimed."""
+    """One place at a table; ``player`` is empty until claimed."""
 
     match = models.ForeignKey(Match, on_delete=models.CASCADE,
                               related_name='seats', verbose_name=_('match'))
@@ -119,9 +119,6 @@ class Seat(models.Model):
         constraints = [
             models.UniqueConstraint(fields=('match', 'position'),
                                     name='unique_seat_position'),
-            models.UniqueConstraint(fields=('match', 'player'),
-                                    condition=models.Q(player__isnull=False),
-                                    name='unique_seat_player'),
         ]
 
     def __str__(self) -> str:

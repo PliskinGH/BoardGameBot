@@ -6,7 +6,7 @@ from games.models import MatchStatus, OutboxMessage, UndoPolicy
 from core import permissions
 from games.services import log, matches, undo
 from games.services.errors import (AlreadySeated, MatchClosed, MatchFull,
-                                   NotHost, SeatsOpen, UnknownGame)
+                                   NotAdmin, NotHost, SeatsOpen, UnknownGame)
 from tests.factories import (make_guild, make_player, play_first,
                              started_match)
 
@@ -149,6 +149,75 @@ class SeatingTests(TestCase):
         self.assertIsNone(match.finished_at)
         self.assertIsNotNone(match.active_seat_id)
 
+
+
+class FillMatchTests(TestCase):
+    def setUp(self):
+        self.guild = make_guild()
+        self.host = make_player('host')
+        self.manager = make_player('manager')
+        self.match = matches.create_match(
+            guild=self.guild, channel_id=2, slug='card-sample-game',
+            player=self.host, seats=4, seed=4)
+
+    def test_a_manager_fills_every_free_seat(self):
+        permissions.grant_manager(self.guild, self.manager)
+
+        seats = matches.fill_match(self.match.pk, self.manager,
+                                   seat_name='Manager')
+
+        self.assertEqual([seat.position for seat in seats], [1, 2, 3])
+        self.assertEqual(self.match.seats.filter(player=self.manager).count(), 3)
+        self.assertTrue(self.match.seats.filter(
+            player=self.manager, display_name='Manager').exists())
+        self.assertTrue(OutboxMessage.objects.filter(
+            match=self.match, kind='board_update').exists())
+
+    def test_a_superuser_fills_every_free_seat(self):
+        admin = make_player('admin')
+        admin.is_superuser = True
+        admin.save(update_fields=['is_superuser'])
+
+        seats = matches.fill_match(self.match.pk, admin)
+
+        self.assertEqual(len(seats), 3)
+        self.assertEqual(self.match.seats.filter(player=admin).count(), 3)
+
+    def test_a_host_who_is_not_a_manager_is_refused(self):
+        with self.assertRaises(NotAdmin):
+            matches.fill_match(self.match.pk, self.host)
+        self.assertFalse(self.match.seats.filter(
+            player=self.host).exclude(position=0).exists())
+
+    def test_an_ordinary_player_is_refused(self):
+        with self.assertRaises(NotAdmin):
+            matches.fill_match(self.match.pk, self.manager)
+        self.assertFalse(self.match.seats.filter(
+            player=self.manager).exists())
+
+    def test_a_full_table_cannot_be_filled_again(self):
+        permissions.grant_manager(self.guild, self.manager)
+        matches.fill_match(self.match.pk, self.manager)
+
+        with self.assertRaises(MatchFull):
+            matches.fill_match(self.match.pk, self.manager)
+
+    def test_a_started_table_cannot_be_filled(self):
+        permissions.grant_manager(self.guild, self.manager)
+        matches.fill_match(self.match.pk, self.manager)
+        matches.start_match(self.match.pk, self.host)
+
+        with self.assertRaises(MatchClosed):
+            matches.fill_match(self.match.pk, self.manager)
+
+    def test_a_filled_table_starts_with_one_player(self):
+        permissions.grant_manager(self.guild, self.manager)
+        matches.fill_match(self.match.pk, self.manager)
+
+        match = matches.start_match(self.match.pk, self.host)
+
+        self.assertEqual(match.status, MatchStatus.ACTIVE)
+        self.assertEqual(match.seats.filter(player=self.manager).count(), 3)
 
 
 class BoardUpdateTests(TestCase):

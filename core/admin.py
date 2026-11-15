@@ -36,7 +36,8 @@ class GuildAdmin(GuardedModelAdmin):
     """Servers, their public display and their object permissions."""
 
     list_display = ('name', 'discord_id', 'public_display',
-                    'default_channel_id', 'default_ping_role_id', 'created_at')
-    list_filter = ('public_display',)
+                    'default_channel_id', 'default_ping_role_id',
+                    'thread_enabled', 'created_at')
+    list_filter = ('public_display', 'thread_enabled')
     search_fields = ('name', 'discord_id')
     readonly_fields = ('created_at',)

@@ -109,6 +109,10 @@ class Guild(models.Model):
         _('default channel ID'), blank=True, null=True, default=None)
     default_ping_role_id = models.BigIntegerField(
         _('default ping role ID'), blank=True, null=True, default=None)
+    thread_enabled = models.BooleanField(
+        _('threads enabled'), default=True,
+        help_text=_('Create a thread for new matches once their join post '
+                    'is posted.'))
     public_display = models.BooleanField(
         _('public display'), default=False,
         help_text=_('Serve this server’s matches to visitors who are not '

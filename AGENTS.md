@@ -12,7 +12,7 @@ BoardGameBot runs asynchronous, turn-based board games in a Discord channel and 
 - A generic game engine with a contract every registered game satisfies: setup, legal actions, transitions, rendering, scoring and upgrades.
 - Match persistence: seats, an append-only action log, per-action snapshots, pending choices, undo and rewind, and per-seat private state.
 - Discord commands for opening, seating, starting and playing a match; persistent board buttons for join, leave, start, close, turns, undo and private information; a live board message edited in place and replaced when a new player needs to act; a recap at the end; a transactional outbox with retries.
-- A web display with Discord login: the player's matches and managed servers, a live match page with match names and final standings, and a public display mode for servers that opt in.
+- A web display with Discord login: the player's matches and managed servers, a server settings page for the default channel, ping role and thread toggle, a live match page with match names and final standings, and a public display mode for servers that opt in.
 - Per-match hosts (the player who opens a table) and per-server managers (guardian object permissions), including force-undo audit and manager grants.
 - Snapshot retention (`prune_snapshots`) and Django admin pages for servers, players, matches, actions and queued posts.
 - `CardSampleGame`, the original numbered-card sample, provided by the `card-sample` plugin entry point.
@@ -66,7 +66,7 @@ The test runner builds and drops a test database from the migration files. `test
 | app | contents |
 | --- | --- |
 | `config` | settings, URLs, ASGI application |
-| `core` | `Player`, `Guild`, Discord OAuth, guardian helpers, admin, templates |
+| `core` | `Player`, `Guild`, Discord OAuth, services (permissions, guild defaults), settings views/forms, admin, templates |
 | `games` | models, services, registry, plugin discovery, `prune_snapshots` |
 | `board` | read-only display: queries, renderers, views, templates |
 | `discordbot` | bot, cogs, panels/views, embeds, outbox worker, `runbot` |
@@ -79,11 +79,13 @@ The test runner builds and drops a test database from the migration files. `test
 - `Match.state` is public, `Match.hidden_state` is shared hidden data, and `Seat.private_state` is per seat. A render model receives public state and only the viewer's own private state.
 - `Match.version` counts actions and only grows; `Match.position` is the live action sequence, with `0` for setup. Seating does not bump the version, so SETUP polls render fully.
 - Undo is snapshot-based. `SAFE` blocks undoing a reveal or a random action; the host or a server manager may force it, with a reason stored in `Action.result`. A rules upgrade is never undoable.
-- Every write queues a `board_update` outbox row. `claim_batch` uses skip-locked rows and backoff; the worker compares the needed seats with `Match.last_needed_seats`, edits in place when no player is newly needed, and replaces the board and pings the new players otherwise. It reposts a deleted board and marks terminal failures after five attempts.
+- Every write queues a `board_update` outbox row. `claim_batch` uses skip-locked rows and backoff; the worker compares the needed seats with `Match.last_needed_seats`, edits in place when no player is newly needed, and replaces the board and pings the new players otherwise. It reposts a deleted board and marks terminal failures after five attempts. The first board post is the channel join post and carries the match's one-time creation ping role.
+- `Match.message_id` is the channel join post. When `Guild.thread_enabled` is true, the worker creates a public thread under that message and stores `Match.thread_id`; the thread is not used while the match is in `SETUP`. Starting posts the interactive board in the thread and queues a `MATCH_STARTED` row that only removes the channel join post's controls. The channel post remains as the public, non-interactive board for the rest of the match, refreshed after every board update and showing the recap once finished. The worker checks the thread still exists before posting, unarchives it when necessary, and falls back to the parent with `thread_missing=True` while retaining `thread_id`. `/match new` never adopts an existing thread and refuses to run inside one.
 - `games.services.notifier.game_changed` runs on commit; it is a no-op until real-time push exists.
 - Discord custom ids are length-proof: board `match:<pk>:act|hand|private|join|leave|start|close|undo`; panels `match:<pk>:<12-hex token>:do:<i>|pick:<i>:<j>|form:<i>`. Panel tokens fingerprint `(version, seat, action/param shape and labels)`; clicks re-render and stale panels are refused; select values are indices. Panels are `LayoutView` messages with text labels above selects; modals use `Label` components for multi-parameter actions.
 - `Match.host` is the creator. Guild managers are guardian `core.manage_matches` object permissions on `Guild`; `get_objects_for_user` lists managed servers for the home page. Superusers are implicit managers.
-- `Match.name` is chosen by the host at creation; `Seat.display_name` stores the server display name and falls back to `Player.display_name`. `Match.last_needed_seats` drives board replacement and pings.
+- `core.services` holds core service code, including `permissions.py` and `guilds.py`. Server default channel, ping role and thread toggle are edited from the web settings page and from the separate `ManagerCog` under `/manager`; both use the same service. The web process reads channel and role choices with the bot token over HTTP because it has no bot client; it also caches the bot's guild ids to decide whether the home page offers an invite.
+- `Match.name` is chosen by the host at creation; `Seat.display_name` stores the server display name and falls back to `Player.display_name`. `Match.last_needed_seats` drives board replacement and player pings. `Guild.default_channel_id` and `default_ping_role_id` are snapshotted into a new match unless the command overrides them; `Match.ping_role_id` is used only on the first board post. `Guild.thread_enabled` decides whether the worker creates a thread, and `Match.thread_id` records whether one exists.
 - Games advertise `private` and mark their private `ZoneView`s; `board/queries` renders final standings from `summary` on a finished match. `Param.labels` supplies display labels while stored values stay unchanged.
 - `Match.host`, `Seat.player` and `Action.actor` are `SET_NULL`; deleting a player keeps the seat and the log.
 - A player normally holds one seat; `/match fill` lets a server manager or Django superuser take every free seat for solo testing. Actions and views resolve that player's pending seat, then active seat, then first owned seat.
@@ -93,7 +95,7 @@ The test runner builds and drops a test database from the migration files. `test
 
 ## Database and migrations
 
-- Project migrations are `core/0001_initial.py` and `games/0001_initial.py`; guardian ships its own package migrations. There are no data migrations.
+- Project migrations are `core/0001_initial.py` through `core/0002_guild_thread_enabled.py` and `games/0001_initial.py` through `games/0004_match_message_id.py`; guardian ships its own package migrations. There are no data migrations.
 - The test runner applies the migration files to a fresh test database, which is how migration changes are exercised.
 - Model changes are captured with `makemigrations`; migrations to a shared database are applied by its operator.
 

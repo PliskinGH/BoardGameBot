@@ -8,7 +8,7 @@ from discord import Guild as DiscordGuild
 from discord import Interaction, Member, User
 from django.db import close_old_connections
 
-from core import permissions as core_permissions
+from core.services import permissions as core_permissions
 from core.models import DiscordAccount, Guild, Player
 from games.models import Match
 
@@ -78,7 +78,9 @@ async def player_for(user: Member | User) -> Player:
                         DiscordAccount(id=user.id, name=user.name))
 
 
-def match_row(pk: int, discord_guild_id: int) -> Match | None:
-    """Return a match of this server, or None when it is not one of its own."""
+def match_row(pk: int, discord_guild_id: int,
+              channel_id: int) -> Match | None:
+    """Return a match reachable from this server channel or thread."""
     return (Match.objects.select_related('guild')
-            .filter(pk=pk, guild__discord_id=discord_guild_id).first())
+            .filter(Match.at_channel(channel_id), pk=pk,
+                    guild__discord_id=discord_guild_id).first())

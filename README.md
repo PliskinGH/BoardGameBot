@@ -4,7 +4,7 @@ A Discord bot for asynchronous, turn-based board games, with a web page that sho
 
 ## What it does
 
-- Opens a table in a Discord channel and seats players.
+- Opens a table in a Discord channel or public thread and seats players.
 - Posts the live board message for each match, with buttons to join, leave, start, close, take a turn, undo and open private information; a new active player is pinged when the board is replaced.
 - Keeps an action log, undo, and a final recap.
 - Shows the table on the web; a server can make its matches public for visitors.
@@ -18,7 +18,7 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 
 | Command | Effect |
 | --- | --- |
-| `/match new game:<game> [seats] [policy] [name]` | Opens a match in the channel, seats the caller, and posts its board. The caller is the host. |
+| `/match new game:<game> [seats] [policy] [name] [channel] [ping]` | Opens a match in a text channel, seats the caller, and posts its board. The caller is the host. |
 | `/match join` / `/match leave` | Takes or frees a seat before the start. One seat per player. |
 | `/match fill` | Fills every free seat with the caller, for testing a table alone (managers and superusers). |
 | `/match start` | Starts the table once every seat is taken (host or manager). |
@@ -31,9 +31,11 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 | `/match board` | Reposts or refreshes the public board. |
 | `/match status` | Shows the table state privately. |
 | `/manager add @user` / `/manager remove @user` | Gives or withdraws the server's manager permission (managers only). |
+| `/manager channel set`, `clear`, `show` | Sets, clears or shows the default channel for new matches. |
+| `/manager ping set`, `clear`, `show` | Sets, clears or shows the role pinged when a match opens. |
+| `/manager thread on`, `off`, `show` | Enables or disables threads for new matches. |
 
-Game and match options accept either the value or the label autocomplete showed. `policy` is `SAFE` by default, which stops a player undoing a reveal or a random action; `ALL` lets them. A match belongs to the channel it was opened in. The board is a live message per match. It is edited in place while no new player needs to act, and replaced when a new
-player becomes active; a natural ending posts a recap.
+Game and match options accept either the value or the label autocomplete showed. `policy` is `SAFE` by default, which stops a player undoing a reveal or a random action; `ALL` lets them. `channel` overrides the server's default channel and `ping` overrides its default ping role. When the server enables threads, the bot creates a public thread under that post and uses it once the match starts; the channel post stays in place as a public embed without controls and keeps receiving updates. Otherwise gameplay stays in the channel and the channel post keeps its controls. The game embed is edited in place while no new player needs to act, and replaced when a new player becomes active; a recap is posted when the game ends.
 
 ## Hosts and managers
 
@@ -48,7 +50,9 @@ A manager who is still a Discord server administrator keeps the permission: remo
 Log in with Discord to see:
 
 - the matches you hold a seat in;
-- the servers you manage, with a button that invites the bot to each one.
+- the servers you manage, with settings and invite buttons.
+
+The server settings page lets a manager choose the default channel, the role pinged when a match opens, and whether new matches use a thread. The same defaults are available through `/manager channel`, `/manager ping` and `/manager thread`.
 
 A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information; nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
 
@@ -101,7 +105,7 @@ Without the OAuth variables, the bot still plays; the web page cannot log anyone
 
 1. Create an application at <https://discord.com/developers/applications>, add a bot, and copy its token into `DISCORD_TOKEN`.
 2. Add the web page callback (`<WEB_BASE_URL>/discord/callback/`) to the application's OAuth2 redirects if you want the web login.
-3. Invite the bot with the `bot` and `applications.commands` scopes. The invite button on the home page carries the permissions the board needs: view channels, send messages, embed links, read message history, and send messages in threads.
+3. Invite the bot with the `bot` and `applications.commands` scopes. The invite button on the home page is shown while the bot is not in that server and carries the permissions the board needs: view channels, send messages, embed links, read message history, manage threads, create public threads, and send messages in threads.
 4. No privileged intents are needed: the bot requests only the guilds intent.
 
 ### Start the processes
@@ -122,7 +126,7 @@ Keep both running with whatever process manager your host provides. If your plat
 
 ### First steps
 
-1. Open `/admin/` with the superuser account and set **public display** on a server if its matches should be visible to visitors.
+1. Open `/admin/` with the superuser account and set **public display**, a default channel and a default ping role on a server as needed.
 2. Invite the bot to a server, from the home page or with the application's invite URL.
 3. Run `/match new` in a channel, invite players with `/match join`, and start with `/match start`.
 4. Add managers with `/manager add`, or rely on Discord's **Manage Server** permission.

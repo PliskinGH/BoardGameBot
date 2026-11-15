@@ -7,6 +7,11 @@ class ServiceError(Exception):
 
 class UnknownGame(ServiceError):
     """No definition is registered under the slug."""
+class ThreadOccupied(ServiceError):
+    """A thread already hosts a match."""
+
+
+
 
 
 class StaleMatch(ServiceError):

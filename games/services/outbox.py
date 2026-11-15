@@ -11,6 +11,7 @@ from bgb_engine.base import OutboxItem
 from games.models import Match, OutboxMessage, OutboxStatus
 
 BOARD_UPDATE = 'board_update'
+MATCH_STARTED = 'match_started'
 MATCH_OVER = 'match_over'
 
 # How many posts a worker takes at once, and when it gives one up.

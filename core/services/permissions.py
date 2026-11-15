@@ -8,8 +8,8 @@ from django.contrib.sessions.backends.base import SessionBase
 from django.db.models import QuerySet
 from guardian.shortcuts import assign_perm, get_objects_for_user, remove_perm
 
-from . import discord_api
-from .models import Guild, Player
+from .. import discord_api
+from ..models import Guild, Player
 
 MANAGE_MATCHES = 'core.manage_matches'
 

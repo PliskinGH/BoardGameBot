@@ -7,7 +7,7 @@ from django.test import TestCase
 from bgb_engine.base import Setup
 from bgb_engine.examples.card_sample.definition import CardSampleGame
 from games.models import MatchStatus
-from core import permissions
+from core.services import permissions
 from games.services import actions, matches, undo, upgrades
 from games.services.errors import (NotHost, RulesUpgradeUnavailable,
                                    StaleRules,

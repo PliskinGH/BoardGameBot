@@ -6,8 +6,8 @@ import logging
 import discord
 from discord.ext import commands
 
-from games.models import Match, OutboxMessage
-from games.services import outbox
+from games.models import Match, MatchStatus, OutboxMessage
+from games.services import matches, outbox
 from games.services.contexts import definition_for
 from games.services.log import BOARD_LIMIT, entries as log_entries
 from games.services.projections import render_model, summary
@@ -43,10 +43,14 @@ def _recap_embed(match: Match) -> discord.Embed:
 
 def _store_board(match: Match, message_id: int,
                  needed: set[int]) -> None:
-    """Remember the board message and the seats that needed to act."""
+    """Remember the board and the channel join post it came from."""
+    fields = ['board_message_id', 'last_needed_seats']
+    if match.status == MatchStatus.SETUP and match.message_id != message_id:
+        match.message_id = message_id
+        fields.append('message_id')
     match.board_message_id = message_id
     match.last_needed_seats = sorted(needed)
-    match.save(update_fields=['board_message_id', 'last_needed_seats'])
+    match.save(update_fields=fields)
 
 
 def _remember_needed(match: Match, needed: set[int]) -> None:
@@ -55,50 +59,153 @@ def _remember_needed(match: Match, needed: set[int]) -> None:
     match.save(update_fields=['last_needed_seats'])
 
 
+def _store_join(match: Match, message_id: int) -> None:
+    """Remember a replacement for the channel join post."""
+    match.message_id = message_id
+    match.save(update_fields=['message_id'])
+
+
+def _spectator_id(match: Match) -> int | None:
+    """Return the channel post that is separate from the live board."""
+    if (match.status == MatchStatus.SETUP or match.thread_missing
+            or not match.thread_id or not match.message_id
+            or match.message_id == match.board_message_id):
+        return None
+    return match.message_id
+
+
+async def _refresh_spectator(bot: commands.Bot, match: Match,
+                             embed: discord.Embed) -> int | None:
+    """Refresh the channel post as a public, non-interactive board."""
+    message_id = _spectator_id(match)
+    if message_id is None:
+        return None
+    try:
+        await discord_api.edit_embed(
+            bot, match.channel_id, message_id, embed, clear_view=True)
+    except discord.NotFound:
+        message_id = await discord_api.send_embed(
+            bot, match.channel_id, embed)
+        await db.run_db(_store_join, match, message_id)
+    return message_id
+
+
+async def _refresh_board_spectator(bot: commands.Bot, match: Match,
+                                   embed: discord.Embed) -> None:
+    """Keep the channel post current, using the recap once finished."""
+    if _spectator_id(match) is None:
+        return
+    if match.status == MatchStatus.FINISHED:
+        embed = await db.run_db(_recap_embed, match)
+    await _refresh_spectator(bot, match, embed)
+
+
+async def _ensure_thread(bot: commands.Bot, match: Match) -> None:
+    """Create the setup thread under the channel join post when enabled."""
+    message_id = match.message_id or match.board_message_id
+    if (match.status != MatchStatus.SETUP or match.thread_id
+            or not match.guild.thread_enabled or not message_id):
+        return
+    try:
+        thread = await discord_api.create_thread_from_message(
+            bot, match.channel_id, message_id,
+            embeds.clip(match.name or definition_for(match).name, 100))
+    except (discord.Forbidden, discord.HTTPException):
+        logger.exception('Could not create a thread for match %s', match.pk)
+        return
+    try:
+        await db.run_db(matches.attach_thread, match.pk, thread.id)
+    except Exception:
+        logger.exception('Could not attach thread %s to match %s',
+                         thread.id, match.pk)
+        try:
+            await thread.delete()
+        except discord.HTTPException:
+            logger.exception('Could not remove unused thread %s', thread.id)
+
+
+def _set_thread_missing(match: Match, missing: bool) -> None:
+    """Remember that a thread is gone or has come back."""
+    if match.thread_missing == missing:
+        return
+    match.thread_missing = missing
+    match.save(update_fields=['thread_missing'])
+
+
+async def _delivery_channel(bot: commands.Bot, match: Match) -> int:
+    """Return the live thread, or the parent channel when it is gone."""
+    if match.status == MatchStatus.SETUP or not match.thread_id:
+        return match.channel_id
+    thread = await discord_api.thread_channel(bot, match.thread_id)
+    if thread is None:
+        await db.run_db(_set_thread_missing, match, True)
+        return match.channel_id
+    await db.run_db(_set_thread_missing, match, False)
+    return thread.id
+
+
 async def deliver(bot: commands.Bot, message: OutboxMessage) -> None:
     """Send or edit the message one outbox row describes."""
     match = await db.run_db(_match, message.match_id)
     if match is None:
         raise ValueError('The match of this post is gone.')
+    if message.kind == outbox.MATCH_STARTED:
+        join_id = match.message_id
+        if not match.thread_id:
+            raise ValueError('The thread of this match is missing.')
+        if join_id:
+            await discord_api.clear_view(bot, match.channel_id, join_id)
+            message.message_ids = [join_id]
+        return
+    channel_id = await _delivery_channel(bot, match)
     if message.kind == outbox.BOARD_UPDATE:
         embed = await db.run_db(_board_embed, match)
         view = views.board_view(match)
         needed = await db.run_db(views.needed_seats, match)
         previous = set(match.last_needed_seats or [])
         new = needed - previous
-        content = (await db.run_db(views.turn_mentions, match, new)
-                   if new else '')
+        creation = (await db.run_db(views.creation_mentions, match)
+                    if match.board_message_id is None else '')
+        turn = (await db.run_db(views.turn_mentions, match, new)
+                if new else '')
+        content = ' '.join(part for part in (creation, turn) if part)
         if new:
             if match.board_message_id:
                 try:
                     await discord_api.delete_message(
-                        bot, match.channel_id, match.board_message_id)
+                        bot, channel_id, match.board_message_id)
                 except discord.NotFound:
                     pass
             message_id = await discord_api.send_embed(
-                bot, match.channel_id, embed, view, content=content or None)
+                bot, channel_id, embed, view, content=content or None)
             await db.run_db(_store_board, match, message_id, needed)
+            await _ensure_thread(bot, match)
+            await _refresh_board_spectator(bot, match, embed)
             message.message_ids = [message_id]
             return
         if match.board_message_id:
             try:
                 await discord_api.edit_embed(
-                    bot, match.channel_id, match.board_message_id, embed, view)
+                    bot, channel_id, match.board_message_id, embed, view)
             except discord.NotFound:
                 pass
             else:
                 await db.run_db(_remember_needed, match, needed)
+                await _refresh_board_spectator(bot, match, embed)
                 message.message_ids = [match.board_message_id]
                 return
         message_id = await discord_api.send_embed(
-            bot, match.channel_id, embed, view)
+            bot, channel_id, embed, view, content=content or None)
         await db.run_db(_store_board, match, message_id, needed)
+        await _ensure_thread(bot, match)
+        await _refresh_board_spectator(bot, match, embed)
         message.message_ids = [message_id]
         return
     if message.kind == outbox.MATCH_OVER:
         embed = await db.run_db(_recap_embed, match)
+        await _refresh_spectator(bot, match, embed)
         message_id = await discord_api.send_embed(
-            bot, match.channel_id, embed)
+            bot, channel_id, embed)
         message.message_ids = [message_id]
         return
     raise ValueError(f'Unknown outbox kind {message.kind!r}.')

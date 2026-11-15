@@ -32,9 +32,28 @@ class FakeUser:
 class FakeGuild:
     """A Discord server, as an interaction carries it."""
 
-    def __init__(self, guild_id: int = 1, name: str = 'Server') -> None:
+    def __init__(self, guild_id: int = 1, name: str = 'Server', *,
+                 channels: dict[int, 'FakeChannel'] | None = None,
+                 roles: dict[int, 'FakeRole'] | None = None) -> None:
         self.id = guild_id
         self.name = name
+        self.channels = channels or {}
+        self.roles = roles or {}
+
+    def get_channel(self, channel_id: int) -> 'FakeChannel | None':
+        return self.channels.get(channel_id)
+
+    def get_role(self, role_id: int) -> 'FakeRole | None':
+        return self.roles.get(role_id)
+
+
+class FakeRole:
+    """A role the creation announcement may ping."""
+
+    def __init__(self, role_id: int, name: str = 'Players') -> None:
+        self.id = role_id
+        self.name = name
+        self.mention = f'<@&{role_id}>'
 
 
 class FakeResponse:
@@ -82,20 +101,25 @@ class FakeInteraction:
 
     def __init__(self, *, user: FakeUser | None = None,
                  guild: FakeGuild | None = None,
-                 channel_id: int = 100) -> None:
+                 channel_id: int = 100,
+                 channel: 'FakeChannel | None' = None,
+                 client: 'FakeBot | None' = None) -> None:
         self.user = user or FakeUser()
         self.guild = guild or FakeGuild()
         self.guild_id = self.guild.id
-        self.channel_id = channel_id
+        self.channel = channel or FakeChannel(channel_id)
+        self.channel_id = self.channel.id
+        self.client = client or FakeBot(self.channel)
         self.response = FakeResponse()
         self.followup = FakeFollowup()
 
 
 class FakeMessage:
-    """A message the bot may edit or delete."""
+    """A message the bot may edit, delete, or turn into a thread."""
 
-    def __init__(self, message_id: int) -> None:
+    def __init__(self, message_id: int, parent_id: int = 0) -> None:
         self.id = message_id
+        self.parent_id = parent_id
         self.edits: list[dict[str, Any]] = []
         self.deleted = False
 
@@ -105,17 +129,25 @@ class FakeMessage:
     async def delete(self) -> None:
         self.deleted = True
 
+    async def create_thread(self, **kwargs: Any) -> 'FakeThread':
+        thread = FakeThread(700 + self.id, parent_id=self.parent_id)
+        thread.name = kwargs.get('name', '')
+        return thread
+
 
 class FakeChannel:
-    """A channel the worker posts in."""
+    """A text channel the bot may post in."""
 
     def __init__(self, channel_id: int) -> None:
         self.id = channel_id
+        self.type = discord.ChannelType.text
+        self.parent_id: int | None = None
         self.messages: list[FakeMessage] = []
         self.by_id: dict[int, FakeMessage] = {}
+        self.threads: list[FakeThread] = []
 
     async def send(self, **kwargs: Any) -> FakeMessage:
-        message = FakeMessage(500 + len(self.messages))
+        message = FakeMessage(500 + len(self.messages), parent_id=self.id)
         self.messages.append(message)
         self.by_id[message.id] = message
         return message
@@ -123,24 +155,59 @@ class FakeChannel:
     async def fetch_message(self, message_id: int) -> FakeMessage:
         message = self.by_id.get(message_id)
         if message is None:
-            message = FakeMessage(message_id)
+            message = FakeMessage(message_id, parent_id=self.id)
             self.by_id[message_id] = message
         return message
 
+    async def create_thread(self, **kwargs: Any) -> 'FakeThread':
+        thread = FakeThread(700 + len(self.threads), parent_id=self.id)
+        thread.name = kwargs.get('name', '')
+        self.threads.append(thread)
+        return thread
+
+
+class FakeThread(FakeChannel):
+    """A thread the bot posts in and may unarchive."""
+
+    def __init__(self, channel_id: int, *, parent_id: int) -> None:
+        super().__init__(channel_id)
+        self.type = discord.ChannelType.public_thread
+        self.parent_id = parent_id
+        self.archived = False
+        self.deleted = False
+
+    async def edit(self, **kwargs: Any) -> 'FakeThread':
+        if 'archived' in kwargs:
+            self.archived = bool(kwargs['archived'])
+        return self
+
+    async def delete(self) -> None:
+        self.deleted = True
+
+
+class _NotFoundResponse:
+    """The response fields discord.NotFound expects."""
+
+    status = 404
+    reason = 'Not Found'
+
 
 class FakeBot:
-    """A client that only resolves its channel."""
+    """A client that resolves channels by id."""
 
     def __init__(self, channel: FakeChannel | None = None) -> None:
         self.channel = channel
+        self.channels = {channel.id: channel} if channel is not None else {}
 
     def get_channel(self, channel_id: int) -> FakeChannel | None:
-        return self.channel
+        return self.channels.get(channel_id)
 
     async def fetch_channel(self, channel_id: int) -> FakeChannel:
-        if self.channel is None:
-            raise AssertionError('That channel is not cached.')
-        return self.channel
+        channel = self.channels.get(channel_id)
+        if channel is None:
+            raise discord.NotFound(_NotFoundResponse(),
+                                   'That channel is gone.')
+        return channel
 
 
 def discord_player(user_id: int, name: str) -> Player:
@@ -151,11 +218,13 @@ def discord_player(user_id: int, name: str) -> Player:
 def bot_match(user_ids=(42, 43), *, channel_id: int = 100):
     """Return a started match whose players the fakes resolve to."""
     guild = make_guild()
+    guild.thread_enabled = False
+    guild.save(update_fields=['thread_enabled'])
     people = [discord_player(user_id, f'user{user_id}')
               for user_id in user_ids]
     match = matches.create_match(guild=guild, channel_id=channel_id,
                                  slug='card-sample-game', player=people[0],
-                                 options={'deck_rounds': 1})
+                                 options={'deck_rounds': 1}, seed=5)
     for person in people[1:]:
         matches.join_match(match.pk, person)
     matches.start_match(match.pk, people[0])
@@ -180,6 +249,8 @@ def interaction_for(player: Player, match: Match, *,
 def setup_match(channel_id: int = 100):
     """Return a match waiting for players, and the players it will seat."""
     guild = make_guild()
+    guild.thread_enabled = False
+    guild.save(update_fields=['thread_enabled'])
     people = [discord_player(42, 'user42'), discord_player(43, 'user43')]
     match = matches.create_match(guild=guild, channel_id=channel_id,
                                  slug='card-sample-game', player=people[0],

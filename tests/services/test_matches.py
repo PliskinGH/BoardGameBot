@@ -3,10 +3,11 @@
 from django.test import TestCase
 
 from games.models import MatchStatus, OutboxMessage, UndoPolicy
-from core import permissions
+from core.services import permissions
 from games.services import log, matches, undo
 from games.services.errors import (AlreadySeated, MatchClosed, MatchFull,
-                                   NotAdmin, NotHost, SeatsOpen, UnknownGame)
+                                   NotAdmin, NotHost, SeatsOpen, ThreadOccupied,
+                                   UnknownGame)
 from tests.factories import (make_guild, make_player, play_first,
                              started_match)
 
@@ -55,7 +56,49 @@ class CreateMatchTests(TestCase):
     def test_the_table_size_is_bounded(self):
         with self.assertRaises(ValueError):
             matches.create_match(guild=self.guild, channel_id=2,
-                                 slug='card-sample-game', player=self.host, seats=9)
+                                 slug='card-sample-game', player=self.host,
+                                 seats=9)
+
+    def test_a_thread_and_ping_are_stored(self):
+        match = matches.create_match(
+            guild=self.guild, channel_id=2, ping_role_id=40,
+            slug='card-sample-game', player=self.host, seed=9)
+        match = matches.attach_thread(match.pk, 30)
+
+        self.assertEqual(match.thread_id, 30)
+        self.assertEqual(match.ping_role_id, 40)
+        self.assertEqual(match.post_channel_id, 2)
+        matches.join_match(match.pk, make_player('guest'))
+        started = matches.start_match(match.pk, self.host)
+        self.assertEqual(started.post_channel_id, 30)
+        self.assertFalse(match.thread_missing)
+
+    def test_a_thread_can_only_host_one_match(self):
+        first = matches.create_match(
+            guild=self.guild, channel_id=2,
+            slug='card-sample-game', player=self.host, seed=9)
+        matches.attach_thread(first.pk, 30)
+
+        second = matches.create_match(
+            guild=self.guild, channel_id=2,
+            slug='card-sample-game', player=self.host, seed=10)
+        with self.assertRaises(ThreadOccupied):
+            matches.attach_thread(second.pk, 30)
+
+    def test_a_finished_match_keeps_its_thread(self):
+        match = matches.create_match(
+            guild=self.guild, channel_id=2,
+            slug='card-sample-game', player=self.host, seed=9)
+        matches.attach_thread(match.pk, 30)
+        matches.join_match(match.pk, make_player('guest'))
+        matches.start_match(match.pk, self.host)
+        matches.close_match(match.pk, self.host)
+
+        second = matches.create_match(
+            guild=self.guild, channel_id=2,
+            slug='card-sample-game', player=self.host, seed=10)
+        with self.assertRaises(ThreadOccupied):
+            matches.attach_thread(second.pk, 30)
 
 
 class SeatingTests(TestCase):

@@ -34,7 +34,7 @@ class OutboxStatus(models.TextChoices):
 
 
 class Match(models.Model):
-    """One table: a game definition playing in one Discord channel."""
+    """One table: a game definition playing in one channel or thread."""
 
     guild = models.ForeignKey('core.Guild', on_delete=models.CASCADE,
                               related_name='matches', verbose_name=_('guild'))
@@ -43,6 +43,13 @@ class Match(models.Model):
         blank=True, null=True, default=None, verbose_name=_('host'),
         help_text=_('The player who opened this table and may run it.'))
     channel_id = models.BigIntegerField(_('channel ID'))
+    message_id = models.BigIntegerField(
+        _('join message ID'), blank=True, null=True, default=None)
+    thread_id = models.BigIntegerField(
+        _('thread ID'), blank=True, null=True, default=None, unique=True)
+    ping_role_id = models.BigIntegerField(
+        _('ping role ID'), blank=True, null=True, default=None)
+    thread_missing = models.BooleanField(_('thread missing'), default=False)
     board_message_id = models.BigIntegerField(
         _('board message ID'), blank=True, null=True, default=None)
     slug = models.CharField(_('game'), max_length=GAME_SLUG_MAX_LENGTH)
@@ -86,6 +93,24 @@ class Match(models.Model):
         ordering = ('-created_at',)
         indexes = [models.Index(fields=('guild', 'status'),
                                 name='match_guild_status')]
+
+    @classmethod
+    def at_channel(cls, channel_id: int) -> models.Q:
+        """Return the matches reachable from a channel or thread."""
+        playing = [MatchStatus.ACTIVE, MatchStatus.FINISHED]
+        return (models.Q(status=MatchStatus.SETUP, channel_id=channel_id)
+                | models.Q(status__in=playing, channel_id=channel_id,
+                           thread_id__isnull=True)
+                | models.Q(status__in=playing, thread_id=channel_id)
+                | models.Q(status__in=playing, channel_id=channel_id,
+                           thread_missing=True))
+
+    @property
+    def post_channel_id(self) -> int:
+        """Return the channel where the board is configured to live."""
+        if self.status == MatchStatus.SETUP:
+            return self.channel_id
+        return self.thread_id or self.channel_id
 
     def __str__(self) -> str:
         if self.name:

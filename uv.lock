@@ -279,10 +279,13 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "bgb-engine" },
+    { name = "crispy-bootstrap5" },
     { name = "discord-py" },
     { name = "dj-database-url" },
     { name = "django" },
+    { name = "django-crispy-forms" },
     { name = "django-guardian" },
+    { name = "django-select2" },
     { name = "psycopg2-binary" },
     { name = "python-dotenv" },
     { name = "requests" },
@@ -302,10 +305,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bgb-engine", editable = "packages/bgb-engine" },
+    { name = "crispy-bootstrap5", specifier = ">=2025.6,<2026" },
     { name = "discord-py", specifier = ">=2.7,<3" },
     { name = "dj-database-url", specifier = ">=3.1.2,<4" },
     { name = "django", specifier = ">=6.1.2,<6.2" },
+    { name = "django-crispy-forms", specifier = ">=2.5,<3" },
     { name = "django-guardian", specifier = ">=3.5.2,<4" },
+    { name = "django-select2", specifier = ">=8.4.8,<9" },
     { name = "psycopg2-binary", specifier = ">=2.9.13,<3" },
     { name = "python-dotenv", specifier = ">=1.2.4,<2" },
     { name = "requests", specifier = ">=2.34,<3" },
@@ -435,6 +441,19 @@ wheels = [
 ]
 
 [[package]]
+name = "crispy-bootstrap5"
+version = "2025.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "django-crispy-forms" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/97/30/36cc4144b6dff91bb54490a3b474897b7469bcda9517bf9f54681ea91011/crispy_bootstrap5-2025.6.tar.gz", hash = "sha256:f1bde7cac074c650fc82f31777d4a4cfd0df2512c68bc4128f259c75d3daada4", size = 23950, upload-time = "2025-06-08T07:43:35.461Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d8/d4/8cf1ba773a91fc17bab1fd46b75bbdef780c4cccbbb8230e617980a0362c/crispy_bootstrap5-2025.6-py3-none-any.whl", hash = "sha256:a343aa128b4383f35f00295b94de2b10862f2a4f24eda21fa6ead45234c07050", size = 24794, upload-time = "2025-06-08T07:43:34.206Z" },
+]
+
+[[package]]
 name = "debugpy"
 version = "1.8.22"
 source = { registry = "https://pypi.org/simple" }
@@ -491,6 +510,30 @@ wheels = [
 ]
 
 [[package]]
+name = "django-appconf"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d1/a2/e58bec8d7941b914af52a67c35b5709eceed2caa2848f28437f1666ed668/django_appconf-1.2.0.tar.gz", hash = "sha256:15a88d60dd942d6059f467412fe4581db632ef03018a3c183fb415d6fc9e5cec", size = 16127, upload-time = "2025-11-08T15:46:27.304Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e8/e6/4c34d94dfb74bbcbc489606e61f1924933de30d22c593dd1f429f35fbd7f/django_appconf-1.2.0-py3-none-any.whl", hash = "sha256:b81bce5ef0ceb9d84df48dfb623a32235d941c78cc5e45dbb6947f154ea277f4", size = 6500, upload-time = "2025-11-08T15:46:25.957Z" },
+]
+
+[[package]]
+name = "django-crispy-forms"
+version = "2.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bc/f5/b79e3ed7cae871d5d71bf3448d627e1fabab769358bb90808bec056556fe/django_crispy_forms-2.7.tar.gz", hash = "sha256:4c59bed60417375cba26cebb2c67ab350b655934670270b1c89dbcd7e60f1b4c", size = 1097842, upload-time = "2026-07-29T11:12:12.081Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1f/44/50335d09c4deb70affee0c54feef07ba458df015e32e45490615d9dc5b6b/django_crispy_forms-2.7-py3-none-any.whl", hash = "sha256:42a7ecb05ac3fd050d006dfe7aeceb7f318c30e5b5124ff619e2be252f36f096", size = 31478, upload-time = "2026-07-29T11:12:11.052Z" },
+]
+
+[[package]]
 name = "django-guardian"
 version = "3.5.2"
 source = { registry = "https://pypi.org/simple" }
@@ -500,6 +543,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/84/ed/d31c3befa315d8cf52efea39078ab4871b866f03dddfa01f2ab630a8182d/django_guardian-3.5.2.tar.gz", hash = "sha256:ca14b7c9cc37bc852f3749f8a998a76cfd0ebbd66ac85726ef331289a712d389", size = 124548, upload-time = "2026-10-20T10:51:23.355Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1b/5c/be6e4a9391fb0a87770ad210df9fa1e3ac523ef2e70cb906376c28200aad/django_guardian-3.5.2-py3-none-any.whl", hash = "sha256:545ea01d528830d936c129a125dc2f1aba581da4c3f3daa5d4d1e31654e276a8", size = 159192, upload-time = "2026-10-20T10:51:21.771Z" },
+]
+
+[[package]]
+name = "django-select2"
+version = "8.6.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "django-appconf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/09/b3/71ed0c59986b8a8bd3a14fca3539ec3f76d3b65118f70fe0112384e781ab/django_select2-8.6.1.tar.gz", hash = "sha256:8d6ae34cbb027eff8e0ccf1143b4886564e22f6cbbc8c475a3b9dbe05f6966fa", size = 13936, upload-time = "2026-10-15T16:36:29.961Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e2/a6/410f612e11bc7318bacbf4d1b22f8fdad163d2931f3e58522ec4af139285/django_select2-8.6.1-py3-none-any.whl", hash = "sha256:6914dcb59a4aecb100e9804cc438368dd11be4d5dbfe747cbcd24ce8b9b05e65", size = 15628, upload-time = "2026-10-15T16:36:28.674Z" },
 ]
 
 [[package]]

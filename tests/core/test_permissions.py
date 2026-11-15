@@ -6,7 +6,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from guardian.models import UserObjectPermission
 
-from core import discord_api, permissions
+from core import discord_api
+from core.services import permissions
 from core.models import Guild, Player
 from tests.factories import make_guild, make_player
 

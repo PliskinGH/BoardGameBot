@@ -7,8 +7,8 @@ from games.services.errors import (AlreadySeated, MatchClosed, MatchFull,
                                    NotAdmin, NotASeat, NotHost, NothingToUndo,
                                    NotYourAction,
                                    RulesUpgradeUnavailable, SeatsOpen,
-                                   StaleMatch, StaleRules, UndoForbidden,
-                                   UnknownGame)
+                                   StaleMatch, StaleRules, ThreadOccupied,
+                                   UndoForbidden, UnknownGame)
 
 
 class NoMatch(Exception):
@@ -29,6 +29,8 @@ def refusal_text(error: Exception) -> str:
         return str(_('You already hold a seat.'))
     if isinstance(error, SeatsOpen):
         return str(_('Every seat must be taken before the match starts.'))
+    if isinstance(error, ThreadOccupied):
+        return str(_('That thread already hosts a game.'))
     if isinstance(error, NotASeat):
         return str(_('You hold no seat in this match.'))
     if isinstance(error, NotHost):

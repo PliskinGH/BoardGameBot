@@ -54,9 +54,10 @@ def match_label(match: Match) -> str:
 
 
 def open_matches(discord_guild_id: int, channel_id: int) -> list[Match]:
-    """Return the matches of one channel that are still playable."""
+    """Return the matches reachable from a channel or thread."""
     return list(Match.objects.filter(
-        guild__discord_id=discord_guild_id, channel_id=channel_id,
+        Match.at_channel(channel_id),
+        guild__discord_id=discord_guild_id,
         status__in=[MatchStatus.SETUP, MatchStatus.ACTIVE])
         .select_related('guild')
         .order_by('-created_at')[:CHOICE_LIMIT])
@@ -84,16 +85,17 @@ async def resolve_match(interaction: Interaction, raw: str | None) -> Match:
                            interaction.channel_id or 0)
     if raw is None:
         if not rows:
-            raise errors.NoMatch(str(_('No match is open in this channel.')))
+            raise errors.NoMatch(str(_('No match is open here.')))
         if len(rows) > 1:
             raise errors.NoMatch(str(_('Several matches are open here; name '
                                        'the one you mean.')))
         return rows[0]
     wanted = raw.strip()
     if wanted.isdigit():
-        match = await db.run_db(db.match_row, int(wanted),
-                                interaction.guild_id or 0)
-        if match is not None and match.channel_id == interaction.channel_id:
+        match = await db.run_db(
+            db.match_row, int(wanted), interaction.guild_id or 0,
+            interaction.channel_id or 0)
+        if match is not None:
             return match
     for match in rows:
         labels = (str(match.pk), match_label(match).casefold(),

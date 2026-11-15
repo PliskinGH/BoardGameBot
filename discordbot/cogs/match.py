@@ -1,22 +1,72 @@
 """The /match commands: open a table, seat players, and play it."""
 
 import logging
+from typing import cast
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 from django.utils.translation import gettext_lazy as _
 
-from core import permissions as core_permissions
 from games.models import Match, UndoPolicy
 from games.services import matches, outbox, upgrades
 from games.services.errors import ServiceError
 from games.services.log import BOARD_LIMIT, entries as log_entries
 from games.services.projections import render_model
 
-from .. import choices, db, embeds, errors, replies, views
+from .. import choices, db, discord_api, embeds, errors, replies, views
 
 logger = logging.getLogger(__name__)
+
+async def _channel_by_id(bot: commands.Bot, guild: discord.Guild,
+                         channel_id: int) -> discord.TextChannel | None:
+    """Return a usable text channel by id, or None."""
+    channel: object = guild.get_channel(channel_id)
+    if channel is None:
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.NotFound, discord.Forbidden):
+            return None
+    if not discord_api.is_text_channel(channel):
+        return None
+    return cast(discord.TextChannel, channel)
+
+
+async def _target_channel(bot: commands.Bot, interaction: discord.Interaction,
+                          guild: object,
+                          selected: discord.TextChannel | None
+                          ) -> discord.TextChannel | None:
+    """Resolve the explicit, default or current text channel."""
+    if selected is not None:
+        if not discord_api.is_text_channel(selected):
+            raise ValueError('That channel cannot host a match.')
+        return selected
+    discord_guild = interaction.guild
+    if discord_guild is None:
+        return None
+    default_id = getattr(guild, 'default_channel_id', None)
+    if default_id:
+        channel = await _channel_by_id(bot, discord_guild, default_id)
+        if channel is not None:
+            return channel
+        logger.warning('Guild %s has unusable default channel %s',
+                       getattr(guild, 'discord_id', '?'), default_id)
+    current = interaction.channel
+    if current is not None and discord_api.is_text_channel(current):
+        return cast(discord.TextChannel, current)
+    return None
+
+
+def _ping_role(interaction: discord.Interaction, guild: object,
+               selected: discord.Role | None) -> discord.Role | None:
+    """Resolve the explicit or default role to ping at creation."""
+    if selected is not None:
+        return selected
+    role_id = getattr(guild, 'default_ping_role_id', None)
+    if not role_id or interaction.guild is None:
+        return None
+    get_role = getattr(interaction.guild, 'get_role', None)
+    return get_role(role_id) if get_role is not None else None
 
 
 async def game_autocomplete(
@@ -43,12 +93,15 @@ class MatchCog(commands.Cog):
                                description='Open and play a match here.')
 
     @match.command(name='new',
-                   description='Open a new match in this channel.')
+                   description='Open a new match in a text channel.')
     @app_commands.guild_only()
-    @app_commands.describe(game='The game to play.',
-                           seats='How many seats the table has.',
-                           policy='Which actions may be undone.',
-                           name='A name for this table.')
+    @app_commands.describe(
+        game='The game to play.',
+        seats='How many seats the table has.',
+        policy='Which actions may be undone.',
+        name='A name for this table.',
+        channel='The channel to open in; defaults to the server default.',
+        ping='The role to ping when the table opens.')
     @app_commands.choices(policy=[
         app_commands.Choice(name='Safe: only what revealed nothing',
                             value=UndoPolicy.SAFE),
@@ -57,16 +110,31 @@ class MatchCog(commands.Cog):
     async def new(self, interaction: discord.Interaction, game: str,
                   seats: int | None = None,
                   policy: str = UndoPolicy.SAFE,
-                  name: str = '') -> None:
+                  name: str = '',
+                  channel: discord.TextChannel | None = None,
+                  ping: discord.Role | None = None) -> None:
         """Open a match, seating the caller first."""
         await interaction.response.defer(ephemeral=True)
+        if interaction.channel is None or discord_api.is_thread(
+                interaction.channel):
+            await replies.reply(interaction, content=str(
+                _('Open matches in a text channel, not in a thread.')))
+            return
         try:
             guild = await db.guild_for(interaction)
+            target = await _target_channel(self.bot, interaction, guild,
+                                           channel)
+            if target is None:
+                await replies.reply(interaction, content=str(
+                    _('I cannot open a match in that channel.')))
+                return
+            role = _ping_role(interaction, guild, ping)
             player = await db.player_for(interaction.user)
             definition = choices.resolve_game(game)
             match = await db.run_db(
                 matches.create_match, guild=guild,
-                channel_id=interaction.channel_id or 0,
+                channel_id=target.id,
+                ping_role_id=role.id if role is not None else None,
                 slug=definition.slug, player=player, seats=seats,
                 undo_policy=policy, name=name or '',
                 seat_name=interaction.user.display_name)
@@ -75,8 +143,9 @@ class MatchCog(commands.Cog):
                                 content=errors.refusal_text(error))
             return
         await replies.reply(interaction, content=str(
-            _('Match #%(pk)s opened. Its board is on its way.')
-            % {'pk': match.pk}))
+            _('Match #%(pk)s opened in <#%(channel)s>. '
+              'Its board is on its way.')
+            % {'pk': match.pk, 'channel': target.id}))
 
     @match.command(name='join', description='Take a free seat at a match.')
     @app_commands.guild_only()
@@ -294,70 +363,6 @@ class MatchCog(commands.Cog):
         embed = embeds.board_embed(row, model, name, pending=pending, log=log,
                                    web_url=views.web_url(row))
         await replies.reply(interaction, embed=embed)
-
-    manager = app_commands.Group(
-        name='manager',
-        description='Manage who may run matches in this server.')
-
-    @manager.command(name='add',
-                     description='Let a player manage this server’s matches.')
-    @app_commands.guild_only()
-    @app_commands.describe(member='The player to allow.')
-    async def manager_add(self, interaction: discord.Interaction,
-                          member: discord.Member) -> None:
-        """Give a player the server's match permission."""
-        await interaction.response.defer(ephemeral=True)
-        guild = await db.guild_for(interaction)
-        caller = await db.player_for(interaction.user)
-        if not await db.run_db(core_permissions.is_guild_manager, guild,
-                               caller):
-            await replies.reply(interaction,
-                                content=str(_('Only a manager of this server '
-                                              'can do that.')))
-            return
-        target = await db.player_for(member)
-        await db.run_db(core_permissions.grant_manager, guild, target)
-        await replies.reply(interaction, content=str(
-            _('%(name)s may now manage matches here.')
-            % {'name': target.display_name}))
-
-    @manager.command(
-        name='remove',
-        description='Stop a player managing this server’s matches.')
-    @app_commands.guild_only()
-    @app_commands.describe(member='The player to stop.')
-    async def manager_remove(self, interaction: discord.Interaction,
-                             member: discord.Member) -> None:
-        """Withdraw a player's server match permission."""
-        await interaction.response.defer(ephemeral=True)
-        guild = await db.guild_for(interaction)
-        caller = await db.player_for(interaction.user)
-        if not await db.run_db(core_permissions.is_guild_manager, guild,
-                               caller):
-            await replies.reply(interaction,
-                                content=str(_('Only a manager of this server '
-                                              'can do that.')))
-            return
-        target = await db.player_for(member)
-        if target.is_superuser:
-            await replies.reply(interaction,
-                                content=str(_('Superusers manage every '
-                                              'server.')))
-            return
-        permissions = getattr(member, 'guild_permissions', None)
-        if permissions is not None and permissions.manage_guild:
-            await replies.reply(interaction, content=str(
-                _('That player manages this server in Discord, so they keep '
-                  'the permission.')))
-            return
-        removed = await db.run_db(core_permissions.revoke_manager, guild,
-                                  target)
-        message = (_('%(name)s may no longer manage matches here.')
-                   if removed else
-                   _('%(name)s does not manage matches here.'))
-        await replies.reply(interaction, content=str(
-            message % {'name': target.display_name}))
-
 
     async def _match(self, interaction: discord.Interaction,
                      raw: str | None) -> Match | None:

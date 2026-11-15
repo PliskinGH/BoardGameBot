@@ -8,7 +8,8 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from board import queries
-from core import discord_api, permissions
+from core import discord_api
+from core.services import permissions
 from games.services import actions, matches
 from tests.factories import (make_guild, make_player, play_first,
                              started_match)
@@ -366,6 +367,10 @@ class IndexServerTests(TestCase):
         self.guild = make_guild(discord_id=11, name='Alpha')
         self.player = make_player('webuser')
         self.client.force_login(self.player)
+        self.bot_guilds_patch = mock.patch.object(
+            discord_api, 'bot_guild_ids', return_value=None)
+        self.bot_guilds = self.bot_guilds_patch.start()
+        self.addCleanup(self.bot_guilds_patch.stop)
 
     def _session(self, guilds):
         session = self.client.session
@@ -380,6 +385,7 @@ class IndexServerTests(TestCase):
         response = self.client.get(reverse('board:index'))
 
         self.assertContains(response, 'Alpha')
+        self.assertContains(response, 'Settings')
         self.assertContains(response, 'Invite the bot')
         self.assertContains(response, 'guild_id=11')
         self.assertContains(response, str(discord_api.BOT_PERMISSIONS))
@@ -396,10 +402,29 @@ class IndexServerTests(TestCase):
     def test_a_server_the_bot_uses_is_marked(self):
         self._session([{'id': 11, 'name': 'Alpha',
                         'permissions': discord_api.MANAGE_GUILD}])
+        self.bot_guilds.return_value = {11}
 
         response = self.client.get(reverse('board:index'))
 
         self.assertContains(response, 'Bot added')
+        self.assertNotContains(response, 'Invite the bot')
+
+    @override_settings(DISCORD_CLIENT_ID='client-id')
+    def test_a_server_without_the_bot_still_gets_an_invite(self):
+        self._session([{'id': 11, 'name': 'Alpha',
+                        'permissions': discord_api.MANAGE_GUILD}])
+        self.bot_guilds.return_value = set()
+
+        response = self.client.get(reverse('board:index'))
+
+        self.assertContains(response, 'Invite the bot')
+        self.assertContains(response, 'guild_id=11')
+
+    def test_the_matches_section_comes_before_the_servers_section(self):
+        content = self.client.get(reverse('board:index')).content.decode()
+
+        self.assertLess(content.index('Your matches'),
+                        content.index('Your servers'))
 
     def test_an_old_session_is_told_to_log_in_again(self):
         self._session([])

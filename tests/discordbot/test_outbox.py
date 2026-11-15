@@ -8,10 +8,12 @@ import discord
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
+from bgb_engine.base import OutboxItem
 from discordbot import outbox_worker
 from games.models import OutboxMessage, OutboxStatus
 from games.services import matches, outbox
-from tests.discordbot.fakes import bot_match, setup_match
+from tests.discordbot.fakes import (FakeBot, FakeChannel, FakeMessage,
+                                    FakeThread, bot_match, setup_match)
 from tests.support import NoDiscordMixin
 
 
@@ -247,4 +249,214 @@ class DeliveryTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(send.await_count, 1)
         embed = send.await_args.args[2]
         self.assertIn('Game over.', embed.description)
+
+    def test_the_first_board_pings_the_creation_role_once(self):
+        send = mock.AsyncMock(return_value=905)
+        edit = mock.AsyncMock()
+        self.match.ping_role_id = 55
+        self.match.save(update_fields=['ping_role_id'])
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.assertIn('<@&55>', send.await_args.kwargs['content'])
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.board_message_id, 905)
+
+        self.match.active_seat = self.match.seats.get(position=1)
+        self.match.last_needed_seats = [0]
+        self.match.save(update_fields=['active_seat', 'last_needed_seats'])
+        outbox.enqueue(self.match)
+        send.reset_mock()
+
+        self._run(send, edit, mock.AsyncMock())
+
+        self.assertNotIn('<@&55>', send.await_args.kwargs['content'])
+
+    def test_the_join_board_creates_the_setup_thread(self):
+        send = mock.AsyncMock(return_value=900)
+        edit = mock.AsyncMock()
+        self.match, _host, _guest = setup_match()
+        OutboxMessage.objects.filter(match=self.match).delete()
+        self.match.guild.thread_enabled = True
+        self.match.guild.save(update_fields=['thread_enabled'])
+        self.bot = FakeBot(FakeChannel(100))
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.message_id, 900)
+        self.assertEqual(self.match.thread_id, 1600)
+        self.assertEqual(self.match.post_channel_id, 100)
+
+    def test_a_live_thread_receives_the_board(self):
+        send = mock.AsyncMock(return_value=906)
+        edit = mock.AsyncMock()
+        self.match.thread_id = 700
+        self.match.save(update_fields=['thread_id'])
+        thread = FakeThread(700, parent_id=100)
+        self.bot = FakeBot(thread)
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.assertEqual(send.await_args.args[1], 700)
+        self.assertEqual(thread.messages, [])
+
+    def test_starting_keeps_the_join_post_and_moves_controls_to_the_thread(self):
+        self.match, host, guest = setup_match()
+        matches.join_match(self.match.pk, guest)
+        OutboxMessage.objects.filter(match=self.match).delete()
+        self.match.thread_id = 700
+        self.match.message_id = 900
+        self.match.board_message_id = 900
+        self.match.save(update_fields=[
+            'thread_id', 'message_id', 'board_message_id',
+        ])
+        channel = FakeChannel(100)
+        message = FakeMessage(900, parent_id=100)
+        channel.by_id[900] = message
+        self.bot = FakeBot(channel)
+        self.bot.channels[700] = FakeThread(700, parent_id=100)
+        send = mock.AsyncMock(return_value=901)
+        edit = mock.AsyncMock()
+        delete = mock.AsyncMock()
+
+        matches.start_match(self.match.pk, host)
+        self._run(send, edit, delete)
+
+        self.assertEqual(message.edits, [{'view': None}])
+        self.assertEqual(send.await_args.args[1], 700)
+        self.assertIsNotNone(send.await_args.args[3])
+        self.assertEqual(edit.await_args.args[1], 100)
+        self.assertTrue(edit.await_args.kwargs['clear_view'])
+        delete.assert_awaited_once_with(self.bot, 700, 900)
+
+    def test_a_started_match_clears_only_the_join_controls(self):
+        self.match.thread_id = 700
+        self.match.message_id = 900
+        self.match.save(update_fields=['thread_id', 'message_id'])
+        channel = FakeChannel(100)
+        message = FakeMessage(900, parent_id=100)
+        channel.by_id[900] = message
+        self.bot = FakeBot(channel)
+        outbox.enqueue(self.match, [
+            OutboxItem(kind=outbox.MATCH_STARTED, payload={}),
+        ], update_board=False)
+
+        self._run(mock.AsyncMock(), mock.AsyncMock())
+
+        self.assertEqual(message.edits, [{'view': None}])
+
+    def test_a_thread_board_update_refreshes_the_channel_post(self):
+        self.match.thread_id = 700
+        self.match.message_id = 900
+        self.match.board_message_id = 906
+        self.match.last_needed_seats = [self.match.active_seat.position]
+        self.match.save(update_fields=[
+            'thread_id', 'message_id', 'board_message_id', 'last_needed_seats',
+        ])
+        channel = FakeChannel(100)
+        thread = FakeThread(700, parent_id=100)
+        self.bot = FakeBot(channel)
+        self.bot.channels[700] = thread
+        send = mock.AsyncMock()
+        edit = mock.AsyncMock()
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.assertEqual(edit.await_count, 2)
+        board_call = edit.await_args_list[0]
+        join_call = edit.await_args_list[1]
+        self.assertEqual(board_call.args[1], 700)
+        self.assertEqual(board_call.args[2], 906)
+        self.assertIsNotNone(board_call.args[4])
+        self.assertEqual(join_call.args[1], 100)
+        self.assertEqual(join_call.args[2], 900)
+        self.assertTrue(join_call.kwargs['clear_view'])
+        send.assert_not_awaited()
+
+    def test_a_deleted_channel_post_is_reposted_without_controls(self):
+        self.match.thread_id = 700
+        self.match.message_id = 900
+        self.match.board_message_id = 906
+        self.match.last_needed_seats = [self.match.active_seat.position]
+        self.match.save(update_fields=[
+            'thread_id', 'message_id', 'board_message_id', 'last_needed_seats',
+        ])
+        channel = FakeChannel(100)
+        self.bot = FakeBot(channel)
+        self.bot.channels[700] = FakeThread(700, parent_id=100)
+        send = mock.AsyncMock(return_value=910)
+        edit = mock.AsyncMock()
+
+        async def edit_or_miss(*args, **kwargs):
+            if args[1] == 100:
+                raise discord.NotFound(_Response(), 'gone')
+
+        edit.side_effect = edit_or_miss
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.message_id, 910)
+        self.assertEqual(send.await_args.args[1], 100)
+        self.assertNotIn('view', send.await_args.kwargs)
+
+    def test_a_finished_thread_match_recaps_in_the_channel_post(self):
+        self.match.thread_id = 700
+        self.match.message_id = 900
+        self.match.board_message_id = 906
+        self.match.last_needed_seats = [self.match.active_seat.position]
+        self.match.save(update_fields=[
+            'thread_id', 'message_id', 'board_message_id', 'last_needed_seats',
+        ])
+        channel = FakeChannel(100)
+        self.bot = FakeBot(channel)
+        self.bot.channels[700] = FakeThread(700, parent_id=100)
+        send = mock.AsyncMock(return_value=911)
+        edit = mock.AsyncMock()
+
+        matches.close_match(self.match.pk, self.players[0])
+        self._run(send, edit)
+
+        channel_calls = [call for call in edit.await_args_list
+                         if call.args[1] == 100]
+        self.assertTrue(channel_calls)
+        self.assertIn('Game over.', channel_calls[-1].args[3].description)
+        self.assertTrue(channel_calls[-1].kwargs['clear_view'])
+        self.assertEqual(send.await_args.args[1], 700)
+
+    def test_a_deleted_thread_falls_back_without_clearing_it(self):
+        send = mock.AsyncMock(return_value=907)
+        edit = mock.AsyncMock()
+        self.match.thread_id = 700
+        self.match.save(update_fields=['thread_id'])
+        self.bot = FakeBot(FakeChannel(100))
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.assertEqual(send.await_args.args[1], 100)
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.thread_id, 700)
+        self.assertTrue(self.match.thread_missing)
+
+    def test_an_archived_thread_is_reopened_before_posting(self):
+        send = mock.AsyncMock(return_value=908)
+        edit = mock.AsyncMock()
+        self.match.thread_id = 700
+        self.match.save(update_fields=['thread_id'])
+        thread = FakeThread(700, parent_id=100)
+        thread.archived = True
+        self.bot = FakeBot(thread)
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.assertEqual(send.await_args.args[1], 700)
+        self.assertFalse(thread.archived)
 

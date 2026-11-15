@@ -13,8 +13,8 @@ from games.models import MatchStatus
 from games.services import matches
 from bgb_engine.base import ActionOption, Param, RenderModel
 from games.services.errors import UndoForbidden
-from tests.discordbot.fakes import (FakeInteraction, bot_match,
-                                    discord_player, interaction_for,
+from tests.discordbot.fakes import (FakeBot, FakeChannel, FakeInteraction,
+                                    bot_match, discord_player, interaction_for,
                                     mark_hand, setup_match)
 from tests.factories import play_first, started_match
 from tests.support import NoDiscordMixin
@@ -284,6 +284,23 @@ class BoardButtonTests(NoDiscordMixin, TransactionTestCase):
         match.refresh_from_db()
         self.assertEqual(match.status, MatchStatus.ACTIVE)
         self.assertIn('started', interaction.response.messages[0]['content'])
+
+    def test_starting_with_threads_creates_the_thread_under_the_join_post(self):
+        match, host, guest = setup_match()
+        matches.join_match(match.pk, guest)
+        match.guild.thread_enabled = True
+        match.guild.save(update_fields=['thread_enabled'])
+        match.message_id = 900
+        match.save(update_fields=['message_id'])
+        interaction = interaction_for(host, match)
+        interaction.client = FakeBot(FakeChannel(100))
+
+        asyncio.run(views.start_match(interaction, match.pk))
+
+        match.refresh_from_db()
+        self.assertEqual(match.status, MatchStatus.ACTIVE)
+        self.assertEqual(match.thread_id, 1600)
+        self.assertTrue(match.outbox.filter(kind='match_started').exists())
 
     def test_the_close_button_closes_the_match(self):
         match, host, _guest = setup_match()

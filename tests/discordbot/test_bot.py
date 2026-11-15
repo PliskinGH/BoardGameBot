@@ -11,14 +11,16 @@ from django.test import SimpleTestCase, override_settings
 
 from discordbot import discord_api
 from discordbot.bot import cog_extensions, create_bot
+from discordbot.cogs.manager import ManagerCog
 from discordbot.cogs.match import MatchCog
-from tests.discordbot.fakes import FakeBot, FakeChannel
+from tests.discordbot.fakes import FakeBot, FakeChannel, FakeMessage
 from tests.support import NoDiscordMixin
 
 
 class BotTests(NoDiscordMixin, SimpleTestCase):
-    def test_the_match_cog_is_discovered(self):
+    def test_the_match_and_manager_cogs_are_discovered(self):
         self.assertIn('discordbot.cogs.match', cog_extensions())
+        self.assertIn('discordbot.cogs.manager', cog_extensions())
 
     def test_only_the_guilds_intent_is_requested(self):
         bot = create_bot()
@@ -32,6 +34,7 @@ class BotTests(NoDiscordMixin, SimpleTestCase):
 
         async def load_and_inspect():
             await bot.add_cog(MatchCog(bot))
+            await bot.add_cog(ManagerCog(bot))
             groups = {command.name: command
                       for command in bot.tree.get_commands()}
             await bot.close()
@@ -46,7 +49,7 @@ class BotTests(NoDiscordMixin, SimpleTestCase):
              'private', 'hand', 'board', 'status', 'close', 'upgrade'})
         self.assertEqual(
             {command.name for command in groups['manager'].commands},
-            {'add', 'remove'})
+            {'add', 'remove', 'channel', 'ping', 'thread'})
 
     def test_the_hook_loads_the_cog_and_starts_the_worker(self):
         bot = create_bot()
@@ -88,3 +91,23 @@ class DiscordApiTests(NoDiscordMixin, SimpleTestCase):
                                            discord.Embed(title='new')))
 
         self.assertEqual(channel.by_id[500].edits[0]['embed'].title, 'new')
+
+    def test_an_edit_can_clear_the_view(self):
+        channel = FakeChannel(100)
+        bot = FakeBot(channel)
+        asyncio.run(discord_api.send_embed(bot, 100,
+                                           discord.Embed(title='board')))
+
+        asyncio.run(discord_api.edit_embed(
+            bot, 100, 500, discord.Embed(title='new'), clear_view=True))
+
+        self.assertIsNone(channel.by_id[500].edits[0]['view'])
+
+    def test_clearing_the_view_keeps_the_embed(self):
+        channel = FakeChannel(100)
+        message = FakeMessage(900, parent_id=100)
+        channel.by_id[900] = message
+
+        asyncio.run(discord_api.clear_view(FakeBot(channel), 100, 900))
+
+        self.assertEqual(message.edits, [{'view': None}])

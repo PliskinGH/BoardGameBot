@@ -5,22 +5,25 @@ from unittest import mock
 
 from django.test import TransactionTestCase, override_settings
 
-from core import permissions
-from discordbot.choices import match_label
+from core.services import permissions
+from core.models import Guild
+from discordbot.choices import match_label, open_matches
+from discordbot.cogs.manager import ManagerCog
 from discordbot.cogs.match import MatchCog, game_autocomplete, match_autocomplete
 from bgb_engine.examples.card_sample.definition import CardSampleGame
 from games.models import Match, MatchStatus, UndoPolicy
 from games.services import matches
-from tests.discordbot.fakes import (FakeGuild, FakeInteraction, FakeUser,
+from tests.discordbot.fakes import (FakeChannel, FakeGuild, FakeInteraction,
+                                    FakeRole, FakeThread, FakeUser,
                                     bot_match, discord_player, interaction_for,
                                     mark_hand, setup_match)
 from tests.factories import play_first
 from tests.support import NoDiscordMixin
 
 
-def run(command, interaction, *args, **kwargs):
+def run(command, interaction, *args, cog_class=MatchCog, **kwargs):
     """Run one slash command the way Discord would."""
-    cog = MatchCog(mock.Mock())
+    cog = cog_class(mock.Mock())
     asyncio.run(command.callback(cog, interaction, *args, **kwargs))
 
 
@@ -68,6 +71,83 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
         self.assertIn('seats',
                       self.interaction.followup.sent[0]['content'])
 
+    def test_the_guild_default_channel_is_used(self):
+        Guild.objects.create(discord_id=7, name='Seven',
+                             default_channel_id=200)
+        self.interaction.guild = FakeGuild(
+            7, 'Seven', channels={200: FakeChannel(200)})
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        self.assertEqual(Match.objects.get().channel_id, 200)
+
+    def test_an_explicit_channel_overrides_the_default(self):
+        Guild.objects.create(discord_id=7, name='Seven',
+                             default_channel_id=200)
+        self.interaction.guild = FakeGuild(
+            7, 'Seven', channels={200: FakeChannel(200)})
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE, channel=FakeChannel(300))
+
+        self.assertEqual(Match.objects.get().channel_id, 300)
+
+    def test_an_unusable_default_falls_back_to_the_current_channel(self):
+        Guild.objects.create(discord_id=7, name='Seven',
+                             default_channel_id=999)
+        self.interaction.guild = FakeGuild(
+            7, 'Seven', channels={999: FakeThread(999, parent_id=100)})
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        self.assertEqual(Match.objects.get().channel_id, 100)
+
+    def test_the_guild_default_ping_role_is_stored(self):
+        Guild.objects.create(discord_id=7, name='Seven',
+                             default_ping_role_id=55)
+        self.interaction.guild = FakeGuild(
+            7, 'Seven', roles={55: FakeRole(55)})
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        self.assertEqual(Match.objects.get().ping_role_id, 55)
+
+    def test_an_explicit_ping_role_overrides_the_default(self):
+        Guild.objects.create(discord_id=7, name='Seven',
+                             default_ping_role_id=55)
+        self.interaction.guild = FakeGuild(
+            7, 'Seven', roles={55: FakeRole(55)})
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE, ping=FakeRole(66))
+
+        self.assertEqual(Match.objects.get().ping_role_id, 66)
+
+    def test_a_match_cannot_be_opened_inside_a_thread(self):
+        thread = FakeThread(900, parent_id=100)
+        self.interaction = FakeInteraction(
+            user=FakeUser(42, 'user42'), guild=FakeGuild(7, 'Seven'),
+            channel=thread)
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        self.assertFalse(Match.objects.exists())
+        self.assertIn('thread',
+                      self.interaction.followup.sent[0]['content'])
+
+    def test_creating_a_match_does_not_create_a_thread(self):
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        match = Match.objects.get()
+        self.assertEqual(match.channel_id, 100)
+        self.assertIsNone(match.thread_id)
+        self.assertIsNone(match.message_id)
+
 
 class AutocompleteTests(NoDiscordMixin, TransactionTestCase):
     def test_the_installed_games_are_offered(self):
@@ -84,6 +164,22 @@ class AutocompleteTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual([choice.value for choice in choices],
                          [str(match.pk)])
         self.assertIn('Card Sample Game', choices[0].name)
+
+    def test_a_thread_match_is_not_offered_in_the_parent(self):
+        match, _players = bot_match()
+        match.thread_id = 700
+        match.save(update_fields=['thread_id'])
+
+        self.assertEqual(open_matches(match.guild.discord_id, 700), [match])
+        self.assertEqual(open_matches(match.guild.discord_id, 100), [])
+
+    def test_a_fallen_back_thread_match_is_offered_in_the_parent(self):
+        match, _players = bot_match()
+        match.thread_id = 700
+        match.thread_missing = True
+        match.save(update_fields=['thread_id', 'thread_missing'])
+
+        self.assertEqual(open_matches(match.guild.discord_id, 100), [match])
 
 
 class SeatingCommandTests(NoDiscordMixin, TransactionTestCase):
@@ -351,7 +447,7 @@ class ManagerCommandTests(NoDiscordMixin, TransactionTestCase):
         member = FakeUser(guest.discord_user_id or 0,
                           guest.discord_name or guest.username)
 
-        run(MatchCog.manager_add, interaction, member)
+        run(ManagerCog.add, interaction, member, cog_class=ManagerCog)
 
         self.assertTrue(permissions.is_guild_manager(match.guild, guest))
         self.assertIn('may now manage',
@@ -363,7 +459,7 @@ class ManagerCommandTests(NoDiscordMixin, TransactionTestCase):
         member = FakeUser(guest.discord_user_id or 0,
                           guest.discord_name or guest.username)
 
-        run(MatchCog.manager_add, interaction, member)
+        run(ManagerCog.add, interaction, member, cog_class=ManagerCog)
 
         self.assertIn('Only a manager',
                       interaction.followup.sent[0]['content'])
@@ -376,7 +472,7 @@ class ManagerCommandTests(NoDiscordMixin, TransactionTestCase):
         member = FakeUser(guest.discord_user_id or 0,
                           guest.discord_name or guest.username)
 
-        run(MatchCog.manager_remove, interaction, member)
+        run(ManagerCog.remove, interaction, member, cog_class=ManagerCog)
 
         self.assertFalse(permissions.is_guild_manager(match.guild, guest))
         self.assertIn('may no longer',
@@ -390,9 +486,47 @@ class ManagerCommandTests(NoDiscordMixin, TransactionTestCase):
                           guest.discord_name or guest.username,
                           manage_guild=True)
 
-        run(MatchCog.manager_remove, interaction, member)
+        run(ManagerCog.remove, interaction, member, cog_class=ManagerCog)
 
         self.assertTrue(permissions.is_guild_manager(match.guild, guest))
         self.assertIn('in Discord',
+                      interaction.followup.sent[0]['content'])
+
+    def test_a_manager_sets_and_clears_the_default_channel(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.channel_set, interaction, FakeChannel(200),
+            cog_class=ManagerCog)
+
+        match.guild.refresh_from_db()
+        self.assertEqual(match.guild.default_channel_id, 200)
+        self.assertIn('New matches are played',
+                      interaction.followup.sent[0]['content'])
+
+        run(ManagerCog.channel_clear, interaction, cog_class=ManagerCog)
+        match.guild.refresh_from_db()
+        self.assertIsNone(match.guild.default_channel_id)
+
+    def test_a_manager_sets_the_default_ping_role(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+        role = FakeRole(300)
+
+        run(ManagerCog.ping_set, interaction, role, cog_class=ManagerCog)
+
+        match.guild.refresh_from_db()
+        self.assertEqual(match.guild.default_ping_role_id, 300)
+        self.assertIn('New matches ping', interaction.followup.sent[0]['content'])
+
+    def test_a_manager_disables_threads(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.thread_off, interaction, cog_class=ManagerCog)
+
+        match.guild.refresh_from_db()
+        self.assertFalse(match.guild.thread_enabled)
+        self.assertIn('stay in their channel',
                       interaction.followup.sent[0]['content'])
 

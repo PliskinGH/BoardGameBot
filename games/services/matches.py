@@ -3,7 +3,8 @@
 import secrets
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from core.models import Guild, Player
@@ -16,14 +17,15 @@ from ..constants import MATCH_NAME_MAX_LENGTH, MATCH_SEED_BITS
 from .contexts import (context_for, definition_for, definition_for_slug,
                        seat_refs)
 from .errors import (AlreadySeated, MatchClosed, MatchFull, NotASeat,
-                     SeatsOpen)
-from .outbox import enqueue
+                     SeatsOpen, ThreadOccupied)
+from .outbox import MATCH_STARTED, enqueue
 from .permissions import require_admin, require_host
 from .snapshots import capture
 
 
 @transaction.atomic
 def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
+                 ping_role_id: int | None = None,
                  name: str = '', seat_name: str = '',
                  options: dict[str, Any] | None = None,
                  seats: int | None = None,
@@ -44,7 +46,8 @@ def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
         raise ValueError(f'{definition.name} seats {definition.min_players} '
                          f'to {definition.max_players} players.')
     match = Match.objects.create(
-        guild=guild, host=player, channel_id=channel_id, slug=slug, name=name,
+        guild=guild, host=player, channel_id=channel_id,
+        ping_role_id=ping_role_id, slug=slug, name=name,
         options=dict(options or {}),
         seed=(secrets.randbits(MATCH_SEED_BITS)
               if seed is None else seed),
@@ -66,6 +69,29 @@ def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
     match.save()
     enqueue(match)
     return match
+
+
+@transaction.atomic
+def attach_thread(match_id: int, thread_id: int) -> Match:
+    """Attach one Discord thread to a match, once."""
+    match = Match.objects.select_for_update().get(pk=match_id)
+    if match.thread_id == thread_id:
+        return match
+    if match.thread_id is not None:
+        raise ThreadOccupied()
+    if Match.objects.filter(
+            Q(thread_id=thread_id) | Q(channel_id=thread_id)).exclude(
+                pk=match.pk).exists():
+        raise ThreadOccupied()
+    try:
+        with transaction.atomic():
+            match.thread_id = thread_id
+            match.thread_missing = False
+            match.save(update_fields=['thread_id', 'thread_missing'])
+    except IntegrityError as error:
+        raise ThreadOccupied() from error
+    return match
+
 
 @transaction.atomic
 def remember_seat_name(match_id: int, player: Player,
@@ -171,7 +197,10 @@ def start_match(match_id: int, actor: Player, *,
     match.status = MatchStatus.ACTIVE
     match.active_seat = rows[0]
     match.save(update_fields=['status', 'active_seat'])
-    enqueue(match)
+    if match.thread_id:
+        enqueue(match, [OutboxItem(kind=MATCH_STARTED, payload={})])
+    else:
+        enqueue(match)
     return match
 
 

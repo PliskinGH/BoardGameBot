@@ -6,7 +6,7 @@ from django.test import TestCase
 
 from games.models import (Action, MatchStatus, OutboxMessage, OutboxStatus,
                           UndoPolicy)
-from core import permissions
+from core.services import permissions
 from games.services import actions, undo
 from games.services.errors import (NotHost, NothingToUndo, NotYourAction,
                                    RewindTooLong,

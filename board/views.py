@@ -9,7 +9,8 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.generic import TemplateView
 
-from core import discord_api, permissions
+from core import discord_api
+from core.services import permissions
 from core.models import Guild
 from games.models import Match, MatchStatus
 from games.services.matches import match_title
@@ -52,15 +53,26 @@ class IndexView(LoginRequiredMixin, TemplateView):
                   for guild in Guild.objects.filter(
                       discord_id__in=session_rows.keys())}
                  if session_rows else {})
+        managed_ids = set(session_rows) | set(granted)
+        bot_ids = (discord_api.bot_guild_ids()
+                   if managed_ids else None)
         rows: list[dict[str, Any]] = []
-        for guild_id in set(session_rows) | set(granted):
+        for guild_id in managed_ids:
             entry = session_rows.get(guild_id)
             guild = granted.get(guild_id) or known.get(guild_id)
             name = (str(entry.get('name') or guild_id) if entry is not None
                     else guild.name if guild is not None else str(guild_id))
+            can_manage = (guild_id in granted
+                          or (entry is not None
+                              and discord_api.manages_guild(entry)))
+            in_server = bot_ids is not None and guild_id in bot_ids
             rows.append({'discord_id': guild_id, 'name': name,
                          'added': guild is not None,
-                         'invite_url': discord_api.invite_url(guild_id)})
+                         'settings_url': (reverse(
+                             'core:guild_settings', args=[guild_id])
+                             if can_manage else ''),
+                         'invite_url': (discord_api.invite_url(guild_id)
+                                        if not in_server else '')})
         rows.sort(key=lambda row: row['name'].casefold())
         return {'managed_guilds': rows, 'session_has_guilds': bool(guilds)}
 

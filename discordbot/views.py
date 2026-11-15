@@ -18,7 +18,7 @@ from games.services.contexts import definition_for
 from games.services.errors import ServiceError
 from games.services.projections import render_model, viewer_position
 
-from . import db, embeds, errors, replies
+from . import db, discord_api, embeds, errors, replies
 from .limits import (ACTION_LABEL_LIMIT, BUTTON_LABEL_LIMIT,
                      CHOICE_LIMIT, LABEL_LIMIT, LAYOUT_TEXT_LIMIT,
                      MODAL_TITLE_LIMIT, OPTION_LABEL_LIMIT,
@@ -131,6 +131,15 @@ def turn_mentions(match: Match, positions: set[int]) -> str:
     return f'{" ".join(mentions)} The table is waiting for you in {title}.'
 
 
+def creation_mentions(match: Match) -> str:
+    """Return the one-time role ping for a newly opened table."""
+    if not match.ping_role_id:
+        return ''
+    title = matches.match_title(match, definition_for(match).name)
+    return str(_('<@&%(role)s> A new table is open: %(title)s.')
+               % {'role': match.ping_role_id, 'title': title})
+
+
 def _display_name(interaction: discord.Interaction) -> str:
     """Return the caller's server display name."""
     return (getattr(interaction.user, 'display_name', '')
@@ -163,7 +172,9 @@ def board_view(match: Match) -> discord.ui.View:
 async def _load(interaction: discord.Interaction,
                 pk: int) -> tuple[Match, Player] | None:
     """Return the match and the caller, or refuse and return None."""
-    match = await db.run_db(db.match_row, pk, interaction.guild_id or 0)
+    match = await db.run_db(
+        db.match_row, pk, interaction.guild_id or 0,
+        interaction.channel_id or 0)
     if match is None:
         await replies.reply(
             interaction,
@@ -277,10 +288,40 @@ async def start_match(interaction: discord.Interaction, pk: int) -> None:
     if loaded is None:
         return
     match, player = loaded
+    created_thread: discord.Thread | None = None
+    attached = False
+    join_id = match.message_id or match.board_message_id
+    if (match.status == MatchStatus.SETUP and match.guild.thread_enabled
+            and not match.thread_id):
+        if not join_id:
+            await replies.reply(interaction, content=str(
+                _('The join post is not posted yet; try again shortly.')))
+            return
+        try:
+            created_thread = await discord_api.create_thread_from_message(
+                interaction.client, match.channel_id, join_id,
+                embeds.clip(match.name or definition_for(match).name, 100))
+            await db.run_db(matches.attach_thread, match.pk,
+                            created_thread.id)
+            attached = True
+        except (discord.HTTPException, ServiceError):
+            if created_thread is not None:
+                try:
+                    await created_thread.delete()
+                except discord.HTTPException:
+                    pass
+            await replies.reply(interaction, content=str(
+                _('I cannot create the game thread.')))
+            return
     try:
         await db.run_db(matches.start_match, match.pk, player,
                         seat_name=_display_name(interaction))
     except (ServiceError, IllegalAction) as error:
+        if created_thread is not None and not attached:
+            try:
+                await created_thread.delete()
+            except discord.HTTPException:
+                pass
         await replies.reply(interaction, content=errors.refusal_text(error))
         return
     await replies.reply(interaction, content=str(_('The match started.')))

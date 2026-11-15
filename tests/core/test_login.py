@@ -6,7 +6,8 @@ import requests
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from core import discord_api, permissions
+from core import discord_api
+from core.services import permissions
 from core.models import Guild, Player
 from tests.support import NoNetworkMixin
 
@@ -72,7 +73,8 @@ class LoginTests(NoNetworkMixin, TestCase):
             response = self.client.get(reverse('core:discord_callback'),
                                        {'code': 'abc', 'state': 'state-1'})
 
-        self.assertRedirects(response, reverse('board:index'))
+        self.assertRedirects(response, reverse('board:index'),
+                             fetch_redirect_response=False)
         player = Player.objects.get(discord_user_id=42)
         self.assertEqual(player.discord_name, 'hostie')
         self.assertEqual(self.client.session['_auth_user_id'], str(player.pk))
@@ -99,7 +101,8 @@ class LoginTests(NoNetworkMixin, TestCase):
             response = self.client.get(reverse('core:discord_callback'),
                                        {'code': 'abc', 'state': 'state-1'})
 
-        self.assertRedirects(response, reverse('board:index'))
+        self.assertRedirects(response, reverse('board:index'),
+                             fetch_redirect_response=False)
 
     def test_callback_returns_to_the_page_the_login_asked_for(self):
         self._start('state-1', next_url='/g/7/matches/1/')

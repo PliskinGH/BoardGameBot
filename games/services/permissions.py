@@ -1,7 +1,7 @@
 """Who may start, close, fill, upgrade or force-undo a match."""
 
 from core.models import Player
-from core.permissions import is_guild_manager
+from core.services.permissions import is_guild_manager
 from games.models import Match
 
 from .errors import NotAdmin, NotHost

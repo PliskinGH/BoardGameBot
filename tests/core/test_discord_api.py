@@ -4,6 +4,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import requests
+from django.core.cache import cache
 from django.test import (RequestFactory, SimpleTestCase, TestCase,
                          override_settings)
 
@@ -191,6 +192,8 @@ class InviteTests(NoNetworkMixin, SimpleTestCase):
                     discord_api.SEND_MESSAGES,
                     discord_api.EMBED_LINKS,
                     discord_api.READ_MESSAGE_HISTORY,
+                    discord_api.MANAGE_THREADS,
+                    discord_api.CREATE_PUBLIC_THREADS,
                     discord_api.SEND_MESSAGES_IN_THREADS):
             with self.subTest(bit=bit):
                 self.assertTrue(discord_api.BOT_PERMISSIONS & bit)
@@ -204,4 +207,73 @@ class InviteTests(NoNetworkMixin, SimpleTestCase):
             {'permissions': discord_api.MANAGE_GUILD}))
         self.assertFalse(discord_api.manages_guild({'permissions': 0}))
         self.assertFalse(discord_api.manages_guild({}))
+
+
+@override_settings(DISCORD_TOKEN='bot-token')
+class BotListTests(NoNetworkMixin, SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_channels_are_limited_to_text_channels(self):
+        response = mock.Mock(status_code=200)
+        response.json.return_value = [
+            {'id': '1', 'name': 'general', 'type': 0},
+            {'id': '2', 'name': 'voice', 'type': 2},
+        ]
+
+        with mock.patch.object(discord_api.requests, 'get',
+                               return_value=response):
+            channels = discord_api.fetch_bot_channels(7)
+
+        self.assertEqual(channels, [{'id': 1, 'label': '#general'}])
+
+    def test_roles_exclude_everyone_and_managed_roles(self):
+        response = mock.Mock(status_code=200)
+        response.json.return_value = [
+            {'id': '7', 'name': '@everyone'},
+            {'id': '3', 'name': 'players'},
+            {'id': '4', 'name': 'bot', 'managed': True},
+        ]
+
+        with mock.patch.object(discord_api.requests, 'get',
+                               return_value=response):
+            roles = discord_api.fetch_bot_roles(7)
+
+        self.assertEqual(roles, [{'id': 3, 'label': '@players'}])
+
+    def test_a_bot_left_refusal_is_reported(self):
+        response = mock.Mock(status_code=403)
+
+        with mock.patch.object(discord_api.requests, 'get',
+                               return_value=response), \
+                self.assertRaises(discord_api.BotNotInServer):
+            discord_api.fetch_bot_channels(7)
+
+    def test_the_bot_guilds_are_listed(self):
+        response = mock.Mock(status_code=200)
+        response.json.return_value = [{'id': '7'}, {'id': '8'}]
+
+        with mock.patch.object(discord_api.requests, 'get',
+                               return_value=response):
+            guild_ids = discord_api.bot_guild_ids()
+
+        self.assertEqual(guild_ids, {7, 8})
+
+    @override_settings(DISCORD_TOKEN=None)
+    def test_bot_guilds_are_unknown_without_a_token(self):
+        self.assertIsNone(discord_api.bot_guild_ids())
+
+    def test_a_failed_bot_guild_read_is_unknown(self):
+        response = mock.Mock(status_code=500)
+        response.raise_for_status.side_effect = requests.HTTPError()
+
+        with mock.patch.object(discord_api.requests, 'get',
+                               return_value=response):
+            self.assertIsNone(discord_api.bot_guild_ids())
+
+    def test_labels_fall_back_to_ids(self):
+        with mock.patch.object(discord_api, 'fetch_bot_channels',
+                               return_value=[{'id': 1, 'label': '#general'}]):
+            self.assertEqual(discord_api.channel_label(7, 2), '#2')
+            self.assertEqual(discord_api.channel_label(7, 1), '#general')
 

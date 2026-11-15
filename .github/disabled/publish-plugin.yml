@@ -1,0 +1,89 @@
+name: Publish game plugin
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        description: Directory containing the plugin project.
+        type: string
+        default: "."
+      python_version:
+        description: Python version used to build the wheel.
+        type: string
+        default: "3.14"
+      ref:
+        description: Git ref to build; empty uses the caller's ref.
+        type: string
+        default: ""
+      publish_url:
+        description: Upload URL; empty uses uv's default PyPI URL.
+        type: string
+        default: ""
+      trusted_publishing:
+        description: Use PyPI trusted publishing instead of a token.
+        type: boolean
+        default: false
+    secrets:
+      PUBLISH_TOKEN:
+        description: PyPI token, when not using trusted publishing.
+        required: false
+      PUBLISH_USERNAME:
+        description: Private index username.
+        required: false
+      PUBLISH_PASSWORD:
+        description: Private index password.
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out plugin
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.4"
+          python-version: ${{ inputs.python_version }}
+          enable-cache: true
+
+      - name: Build wheel
+        working-directory: ${{ inputs.working_directory }}
+        run: uv build
+
+      - name: Publish wheel
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          PUBLISH_URL: ${{ inputs.publish_url }}
+          TRUSTED_PUBLISHING: ${{ inputs.trusted_publishing }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          PUBLISH_USERNAME: ${{ secrets.PUBLISH_USERNAME }}
+          PUBLISH_PASSWORD: ${{ secrets.PUBLISH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          args=(dist/*)
+
+          if [[ -n "$PUBLISH_URL" ]]; then
+            args+=(--publish-url "$PUBLISH_URL")
+          fi
+
+          if [[ "$TRUSTED_PUBLISHING" == "true" ]]; then
+            args+=(--trusted-publishing always)
+          elif [[ -n "$PUBLISH_TOKEN" ]]; then
+            args+=(--token "$PUBLISH_TOKEN")
+          elif [[ -n "$PUBLISH_USERNAME" ]]; then
+            args+=(--username "$PUBLISH_USERNAME" --password "$PUBLISH_PASSWORD")
+          else
+            echo "No publish credentials or trusted publishing configured." >&2
+            exit 1
+          fi
+
+          uv publish "${args[@]}"

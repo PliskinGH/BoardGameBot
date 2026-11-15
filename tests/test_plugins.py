@@ -56,17 +56,39 @@ class LoaderTests(SimpleTestCase):
 
         register.assert_called_once()
 
-    def test_a_duplicate_slug_is_reported_as_a_plugin_error(self):
+    def test_a_duplicate_slug_is_skipped(self):
         entry_point = FakeEntryPoint('card', CardSampleGame)
         with mock.patch.object(plugins, '_installed', False), \
                 mock.patch.object(plugins, 'entry_points',
                                   return_value=(entry_point,)), \
                 mock.patch.object(plugins, 'register',
-                                  side_effect=ValueError('duplicate')):
-            with self.assertRaises(plugins.PluginError) as caught:
+                                  side_effect=ValueError('duplicate')), \
+                mock.patch.object(plugins.logger, 'warning'):
+            plugins.install_plugins()
+
+        self.assertIn('card', plugins.failed_plugins())
+
+    def test_a_broken_plugin_does_not_stop_the_others(self):
+        broken = FakeEntryPoint('broken', ImportError('missing dependency'))
+        good = FakeEntryPoint('card', CardSampleGame)
+        with mock.patch.object(plugins, '_installed', False), \
+                mock.patch.object(plugins, 'entry_points',
+                                  return_value=(broken, good)), \
+                mock.patch.object(plugins, 'register') as register:
+            with self.assertLogs(plugins.logger, level='WARNING'):
                 plugins.install_plugins()
 
-        self.assertIn('card', str(caught.exception))
+        register.assert_called_once()
+        self.assertIn('broken', plugins.failed_plugins())
+
+    def test_a_discovery_error_does_not_stop_the_host(self):
+        with mock.patch.object(plugins, '_installed', False), \
+                mock.patch.object(plugins, 'entry_points',
+                                  side_effect=RuntimeError('broken metadata')), \
+                mock.patch.object(plugins.logger, 'exception'):
+            plugins.install_plugins()
+
+        self.assertEqual(plugins.failed_plugins(), {})
 
     def test_the_engine_samples_are_installed_as_entry_points(self):
         names = {entry_point.name for entry_point in plugins.entry_points()}

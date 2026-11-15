@@ -32,7 +32,8 @@ my-game = "my_game:MyGame"
 
 BoardGameBot discovers the entry point and registers the definition. A plugin
 may expose a definition instance, a class with a zero-argument constructor, or
-a zero-argument factory. Slugs must be unique.
+a zero-argument factory. Slugs must be unique. A broken plugin is logged and
+skipped without stopping the other games.
 
 Do not import Django, Discord or the host application from `my_game`.
 

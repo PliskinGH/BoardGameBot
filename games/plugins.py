@@ -1,5 +1,6 @@
 """Discover game definitions from installed entry points."""
 
+import logging
 from importlib import metadata
 from typing import Any
 
@@ -7,9 +8,12 @@ from bgb_engine.base import GameDefinition
 
 from .registry import register
 
+logger = logging.getLogger(__name__)
+
 ENTRY_POINT_GROUP = 'boardgamebot.games'
 
 _installed = False
+_failures: dict[str, str] = {}
 
 
 class PluginError(Exception):
@@ -51,16 +55,35 @@ def entry_points() -> tuple[Any, ...]:
                         key=lambda entry_point: entry_point.name))
 
 
+def failed_plugins() -> dict[str, str]:
+    """Return the plugins skipped during discovery, keyed by entry point."""
+    return dict(_failures)
+
+
 def install_plugins() -> None:
     """Register every installed game plugin once per process."""
     global _installed
     if _installed:
         return
-    for entry_point in entry_points():
-        definition = _definition(entry_point)
-        try:
-            register(definition)
-        except ValueError as error:
-            raise PluginError(
-                f'Plugin {entry_point.name!r}: {error}') from error
     _installed = True
+    _failures.clear()
+    try:
+        points = entry_points()
+    except Exception as error:  # noqa: BLE001 - discovery must not stop Django
+        logger.exception('Could not discover game plugins: %s', error)
+        return
+    for entry_point in points:
+        try:
+            definition = _definition(entry_point)
+            try:
+                register(definition)
+            except ValueError as error:
+                raise PluginError(
+                    f'Plugin {entry_point.name!r}: {error}') from error
+        except Exception as error:  # noqa: BLE001 - one plugin must not stop Django
+            failure = (error if isinstance(error, PluginError)
+                       else PluginError(
+                           f'Plugin {entry_point.name!r}: {error}'))
+            _failures[entry_point.name] = str(failure)
+            logger.warning('Game plugin %r is unavailable: %s',
+                           entry_point.name, failure)

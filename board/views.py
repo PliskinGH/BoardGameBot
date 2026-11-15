@@ -4,6 +4,7 @@ from typing import Any
 
 from django.contrib.auth.mixins import AccessMixin, LoginRequiredMixin
 from django.http import HttpRequest, HttpResponse, HttpResponseBase
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -13,6 +14,7 @@ from core import discord_api
 from core.services import permissions
 from core.models import Guild
 from games.models import Match, MatchStatus
+from games.services.errors import UnknownGame
 from games.services.matches import match_title
 
 from . import queries
@@ -94,6 +96,17 @@ class MatchView(AccessMixin, TemplateView):
             return self.handle_no_permission()
         return super().dispatch(request, *args, **kwargs)
 
+    def get(self, request: HttpRequest, *args: Any,
+            **kwargs: Any) -> HttpResponse:
+        try:
+            return super().get(request, *args, **kwargs)
+        except UnknownGame:
+            return render(
+                request, 'board/unavailable.html',
+                {'match': self.match,
+                 'match_title': match_title(self.match, self.match.slug)},
+                status=409)
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         match = self.match
@@ -130,7 +143,12 @@ class MatchStateView(TemplateView):
             response = HttpResponse(status=204)
             response['X-Match-Version'] = str(match.version)
             return response
-        return super().get(request, *args, **kwargs)
+        try:
+            return super().get(request, *args, **kwargs)
+        except UnknownGame:
+            response = HttpResponse(status=409)
+            response['X-Match-Version'] = str(match.version)
+            return response
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)

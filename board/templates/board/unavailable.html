@@ -1,0 +1,33 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+
+{% block meta %}
+{% translate "The game for this match is not installed on this server." as description %}
+{% include 'core/meta.html' with page_title=match_title description=description site_title=site_title %}
+{% endblock %}
+
+{% block content %}
+<nav aria-label="{% translate 'Breadcrumb' %}">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item">
+      <a href="{% url 'board:index' %}">{% translate "Your matches" %}</a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page">{{ match_title }}</li>
+  </ol>
+</nav>
+
+<h1 class="h4 mb-3">
+  {{ match.guild.name }}
+  <span class="text-body-secondary">: {{ match_title }}</span>
+</h1>
+
+<div class="alert alert-warning">
+  {% translate "The game for this match is not installed on this server." %}
+</div>
+
+<p class="text-body-secondary mb-3">
+  {% translate "The match still exists. Install the game package to open it again; other matches are unaffected." %}
+</p>
+
+<a class="btn btn-outline-secondary" href="{% url 'board:index' %}">{% translate "Back to your matches" %}</a>
+{% endblock %}

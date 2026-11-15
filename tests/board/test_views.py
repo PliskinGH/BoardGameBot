@@ -238,6 +238,36 @@ class MatchPageTests(TestCase):
         other = self.client.get(match_url(self.match))
         self.assertNotContains(other, 'Swap counters with which seat?')
 
+    def test_the_home_page_lists_a_match_without_its_game(self):
+        self.match.slug = 'missing-game'
+        self.match.save(update_fields=['slug'])
+
+        response = self.client.get(reverse('board:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'missing-game')
+
+    def test_the_match_page_explains_an_uninstalled_game(self):
+        self.match.slug = 'missing-game'
+        self.match.save(update_fields=['slug'])
+
+        response = self.client.get(match_url(self.match))
+
+        self.assertEqual(response.status_code, 409)
+        self.assertContains(response, 'not installed on this server',
+                            status_code=409)
+        self.assertContains(response, 'missing-game', status_code=409)
+
+    def test_the_state_poll_stops_for_an_uninstalled_game(self):
+        self.match.slug = 'missing-game'
+        self.match.save(update_fields=['slug'])
+
+        response = self.client.get(state_url(self.match))
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response['X-Match-Version'],
+                         str(self.match.version))
+
 
 class GridBoardTests(TestCase):
     def test_a_grid_match_renders_its_board(self):

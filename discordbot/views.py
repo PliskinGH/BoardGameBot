@@ -15,7 +15,7 @@ from bgb_engine.base import ActionOption, IllegalAction, Param, RenderModel
 from games.models import Match, MatchStatus, PendingChoice
 from games.services import actions, matches, undo
 from games.services.contexts import definition_for
-from games.services.errors import ServiceError
+from games.services.errors import ServiceError, UnknownGame
 from games.services.projections import render_model, viewer_position
 
 from . import db, discord_api, embeds, errors, replies
@@ -74,8 +74,11 @@ def _checked(custom_id: str) -> str:
 
 
 def game_name(match: Match) -> str:
-    """Return the display name of the game of a match."""
-    return definition_for(match).name
+    """Return the display name of the game of a match, or its slug."""
+    try:
+        return definition_for(match).name
+    except UnknownGame:
+        return match.slug
 
 
 def web_url(match: Match) -> str:

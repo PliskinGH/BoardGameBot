@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from core.models import Player
 from games.models import Match, MatchStatus
 from games.services.contexts import definition_for
+from games.services.errors import UnknownGame
 from games.services.log import WEB_LIMIT
 from games.services.matches import match_title
 from games.services.projections import render_model, summary
@@ -30,8 +31,11 @@ def match_for_display(discord_guild_id: int, pk: int) -> Match:
 
 
 def game_name(match: Match) -> str:
-    """Return the display name of the match's game."""
-    return definition_for(match).name
+    """Return the display name of the match's game, or its slug."""
+    try:
+        return definition_for(match).name
+    except UnknownGame:
+        return match.slug
 
 
 def state_context(match: Match, player: Player | None,

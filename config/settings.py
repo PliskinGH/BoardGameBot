@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'channels',
     'crispy_forms',
     'crispy_bootstrap5',
     'django_select2',
@@ -104,6 +105,29 @@ TEMPLATES = [
 ]
 
 ASGI_APPLICATION = 'config.asgi.application'
+
+# Redis carries match updates between web processes. Local development and
+# tests use the in-memory layer unless REDIS_URL is explicitly configured.
+REDIS_URL = os.environ.get('REDIS_URL')
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': (
+            'channels_redis.core.RedisChannelLayer'
+            if REDIS_URL else 'channels.layers.InMemoryChannelLayer'
+        ),
+        'CONFIG': (
+            {
+                'hosts': [{
+                    'address': REDIS_URL,
+                    'socket_timeout': None,
+                    'socket_connect_timeout': 5,
+                }],
+            }
+            if REDIS_URL
+            else {}
+        ),
+    },
+}
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases

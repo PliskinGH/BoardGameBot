@@ -20,6 +20,8 @@ dependencies = [
     "tzdata>=2026.5,<2027",
     "uvicorn[standard]>=0.54.0,<0.55",
     "whitenoise>=6.12.0,<7",
+    "channels>=4.3.2,<5",
+    "channels-redis>=4.3,<5",
 ]
 
 [dependency-groups]
@@ -28,6 +30,7 @@ dev = [
     "django-stubs>=6.1.2,<6.2",
     "django-stubs-ext>=6.1.2,<6.2",
     "mypy>=2.4.0,<3",
+    "types-channels>=4.3.0.20261122",
 ]
 
 [tool.uv]

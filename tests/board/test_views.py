@@ -124,6 +124,13 @@ class MatchPageTests(TestCase):
         self.spectator = make_player('spectator')
         self.client.force_login(self.players[0])
 
+    def test_the_page_has_no_legacy_polling_attributes(self):
+        response = self.client.get(match_url(self.match))
+
+        self.assertNotContains(response, 'hx-get')
+        self.assertNotContains(response, 'hx-trigger')
+        self.assertNotContains(response, 'hx-include')
+
     def test_the_page_shows_the_status_and_the_seats(self):
         response = self.client.get(match_url(self.match))
 

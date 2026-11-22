@@ -233,7 +233,7 @@
     hideDetail();
   });
 
-  document.addEventListener('htmx:afterSwap', (event) => {
+  document.addEventListener('match:updated', (event) => {
     const target = event.detail ? event.detail.target : null;
     if (!target || target.id !== 'match-state') {
       return;

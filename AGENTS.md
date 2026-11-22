@@ -22,12 +22,12 @@ BoardGameBot runs asynchronous, turn-based board games in a Discord channel and 
 
 ## What remains
 
-- **Real-time push** over Channels instead of polling. Validate Channels compatibility with the installed Django/Python first; polling remains the fallback.
+- **Real-time push** over Channels is implemented; polling remains the fallback for disconnected browsers and Redis failures.
 - **Optional web play**: POST endpoints for act, undo and rewind, with CSRF, the same visibility rules, and service-error mapping.
 
 ## Stack
 
-- Python 3.14, Django 6.1, PostgreSQL, uvicorn (ASGI, `--lifespan off`), discord.py, django-guardian, WhiteNoise.
+- Python 3.14, Django 6.1, PostgreSQL, uvicorn (ASGI, `--lifespan off`), Channels, Redis, discord.py, django-guardian, WhiteNoise.
 - Dependencies and the virtual environment are managed with [uv](https://docs.astral.sh/uv/); `pyproject.toml` and `uv.lock` are the source of truth. The dev group contains mypy, django-stubs and debugpy.
 - The engine is the `bgb-engine` workspace member under `packages/bgb-engine`; its reference games are installed as `boardgamebot.games` entry points.
 
@@ -81,7 +81,7 @@ The test runner builds and drops a test database from the migration files. `test
 - Undo is snapshot-based. `SAFE` blocks undoing a reveal or a random action; the host or a server manager may force it, with a reason stored in `Action.result`. A rules upgrade is never undoable.
 - Every write queues a `board_update` outbox row. `claim_batch` uses skip-locked rows and backoff; the worker compares the needed seats with `Match.last_needed_seats`, edits in place when no player is newly needed, and replaces the board and pings the new players otherwise. It reposts a deleted board and marks terminal failures after five attempts. The first board post is the channel join post and carries the match's one-time creation ping role.
 - `Match.message_id` is the channel join post. When `Guild.thread_enabled` is true, the worker creates a public thread under that message and stores `Match.thread_id`; the thread is not used while the match is in `SETUP`. Starting posts the interactive board in the thread and queues a `MATCH_STARTED` row that only removes the channel join post's controls. The channel post remains as the public, non-interactive board for the rest of the match, refreshed after every board update and showing the recap once finished. The worker checks the thread still exists before posting, unarchives it when necessary, and falls back to the parent with `thread_missing=True` while retaining `thread_id`. `/match new` never adopts an existing thread and refuses to run inside one.
-- `games.services.notifier.game_changed` runs on commit; it is a no-op until real-time push exists.
+- `games.services.notifier.game_changed` runs on commit and pushes match versions through the Channels Redis layer. `MatchConsumer` refreshes its group membership every 30 seconds; if Redis is unreachable it closes the socket so the browser falls back to polling.
 - Discord custom ids are length-proof: board `match:<pk>:act|hand|private|join|leave|start|close|undo`; panels `match:<pk>:<12-hex token>:do:<i>|pick:<i>:<j>|form:<i>`. Panel tokens fingerprint `(version, seat, action/param shape and labels)`; clicks re-render and stale panels are refused; select values are indices. Panels are `LayoutView` messages with text labels above selects; modals use `Label` components for multi-parameter actions.
 - `Match.host` is the creator. Guild managers are guardian `core.manage_matches` object permissions on `Guild`; `get_objects_for_user` lists managed servers for the home page. Superusers are implicit managers.
 - `core.services` holds core service code, including `permissions.py` and `guilds.py`. Server default channel, ping role and thread toggle are edited from the web settings page and from the separate `ManagerCog` under `/manager`; both use the same service. The web process reads channel and role choices with the bot token over HTTP because it has no bot client; it also caches the bot's guild ids to decide whether the home page offers an invite.
@@ -117,5 +117,5 @@ The test runner builds and drops a test database from the migration files. `test
 
 - Two processes: the web ASGI process (`uvicorn config.asgi:application --lifespan off`) and the bot (`python manage.py runbot`, which also runs the outbox worker).
 - `Procfile` declares `web`, `worker`, and a release `migrate`; `collectstatic` belongs in the build; WhiteNoise serves `staticfiles/`.
-- `SECRET_KEY` is required when `DEBUG` is off; `ALLOWED_HOSTS`, `DATABASE_URL`, the OAuth variables and `WEB_BASE_URL` configure the instance.
+- `SECRET_KEY` is required when `DEBUG` is off; `ALLOWED_HOSTS`, `DATABASE_URL`, `REDIS_URL`, the OAuth variables and `WEB_BASE_URL` configure the instance.
 - CI is split: `.github/workflows/django.yml` runs the Django gates against PostgreSQL 17; `.github/workflows/engine.yml` runs the engine checks, builds `bgb-engine`, and publishes a `bgb-engine-v<version>` tag with PyPI trusted publishing.

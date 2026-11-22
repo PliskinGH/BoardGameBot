@@ -93,8 +93,9 @@ uv run --no-sync python manage.py createsuperuser
 | `ALLOWED_HOSTS` | Yes | Space-separated host names the site answers for. |
 | `DATABASE_URL` | Yes | PostgreSQL URL, e.g. `postgres://user:password@host:5432/boardgamebot`. |
 | `DISCORD_TOKEN` | Yes (bot) | Bot token of the Discord application. |
-| `DISCORD_CLIENT_ID` | Web page only | Application ID, for the Discord login. |
-| `DISCORD_CLIENT_SECRET` | Web page only | Application client secret. |
+| `REDIS_URL` | Yes (web page) | Redis URL for real-time match updates, e.g. `redis://host:6379/0`. |
+| `DISCORD_CLIENT_ID` | Yes (web page) | Application ID, for the Discord login. |
+| `DISCORD_CLIENT_SECRET` | Yes (web page) | Application client secret. |
 | `DISCORD_REDIRECT_URI` | No | OAuth2 redirect; defaults to `/discord/callback/` on the running site. |
 | `WEB_BASE_URL` | No | Public base URL of the web page; the bot puts it in its links. |
 | `TEST_GUILD_ID` | No | Space-separated server IDs where slash commands are registered immediately instead of after Discord's global propagation. |

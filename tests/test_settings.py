@@ -26,6 +26,20 @@ class SettingsTests(SimpleTestCase):
             settings.STORAGES['staticfiles']['BACKEND'],
             'whitenoise.storage.CompressedStaticFilesStorage')
 
+    def test_channel_layer_matches_environment(self):
+        if settings.REDIS_URL:
+            self.assertEqual(
+                settings.CHANNEL_LAYERS['default']['BACKEND'],
+                'channels_redis.core.RedisChannelLayer')
+            hosts = settings.CHANNEL_LAYERS['default']['CONFIG']['hosts']
+            self.assertEqual(hosts[0]['address'], settings.REDIS_URL)
+            self.assertIsNone(hosts[0]['socket_timeout'])
+            self.assertEqual(hosts[0]['socket_connect_timeout'], 5)
+        else:
+            self.assertEqual(
+                settings.CHANNEL_LAYERS['default']['BACKEND'],
+                'channels.layers.InMemoryChannelLayer')
+
     def test_the_login_routes_are_named_urls(self):
         self.assertEqual(settings.LOGIN_URL, 'core:login')
         self.assertEqual(settings.LOGIN_REDIRECT_URL, 'board:index')

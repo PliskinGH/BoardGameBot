@@ -68,6 +68,8 @@ def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
         row.save(update_fields=['private_state'])
     match.save()
     enqueue(match)
+    transaction.on_commit(
+        lambda: notifier.game_changed(match.pk, match.version))
     return match
 
 
@@ -137,6 +139,8 @@ def join_match(match_id: int, player: Player, *,
     seat.display_name = seat_name.strip()
     seat.save(update_fields=['player', 'display_name'])
     enqueue(match)
+    transaction.on_commit(
+        lambda: notifier.game_changed(match.pk, match.version))
     return seat
 
 
@@ -158,6 +162,8 @@ def fill_match(match_id: int, actor: Player, *,
         seat.display_name = name
     Seat.objects.bulk_update(seats, ['player', 'display_name'])
     enqueue(match)
+    transaction.on_commit(
+        lambda: notifier.game_changed(match.pk, match.version))
     return seats
 
 
@@ -174,6 +180,8 @@ def leave_match(match_id: int, player: Player) -> Seat:
     seat.display_name = ''
     seat.save(update_fields=['player', 'display_name'])
     enqueue(match)
+    transaction.on_commit(
+        lambda: notifier.game_changed(match.pk, match.version))
     return seat
 
 
@@ -201,6 +209,8 @@ def start_match(match_id: int, actor: Player, *,
         enqueue(match, [OutboxItem(kind=MATCH_STARTED, payload={})])
     else:
         enqueue(match)
+    transaction.on_commit(
+        lambda: notifier.game_changed(match.pk, match.version))
     return match
 
 

@@ -14,6 +14,7 @@
 
 {% block media_js %}
 <script src="{% static 'js/board-grid.js' %}"></script>
+<script src="{% static 'js/board-realtime.js' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -39,10 +40,8 @@
 <div id="match-state"
      data-version="{{ version }}"
      data-state-url="{{ state_url }}"
-     hx-get="{{ state_url }}"
-     hx-trigger="every 3s [!document.hidden]"
-     hx-swap="innerHTML"
-     hx-include="#state-since">
+     data-guild-id="{{ match.guild.discord_id }}"
+     data-match-id="{{ match.pk }}">
   {% include 'board/_state.html' %}
 </div>
 {% endblock %}

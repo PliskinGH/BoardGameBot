@@ -3,6 +3,7 @@
 import discord
 from django.test import SimpleTestCase, TestCase
 
+from bgb_engine.base import CardView, RenderModel, SeatView, ZoneView
 from discordbot import embeds
 from games.services.projections import render_model
 from tests.discordbot.fakes import bot_match, mark_hand
@@ -67,10 +68,26 @@ class BoardEmbedTests(TestCase):
         text = embed_text(embed)
 
         self.assertIn('private info', embed.title)
-        self.assertIn('ZEBRA', text)
+        self.assertIn('- ZEBRA', text)
         self.assertNotIn('UNICORN', text)
         self.assertNotIn('\N{EM DASH}', text)
         self.assertNotIn('\N{MIDDLE DOT}', text)
+
+    def test_seat_lines_keep_the_label_chosen_by_the_game(self):
+        model = RenderModel(seats=(SeatView(
+            position=0, label='Faction: Shadows', color='blue'),))
+
+        self.assertEqual(embeds.seat_lines(model),
+                         ['**Faction: Shadows**'])
+
+    def test_private_lines_bullet_each_card(self):
+        model = RenderModel(zones=(ZoneView(
+            kind='hand', label='Your hand', private=True,
+            cards=(CardView(id='a', label='A'), CardView(id='b', label='B')),
+        ),))
+
+        self.assertEqual(embeds.private_lines(model),
+                         ['**Your hand**', '- A', '- B'])
 
     def test_the_recap_lists_the_scores(self):
         embed = embeds.recap_embed(

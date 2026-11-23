@@ -423,6 +423,16 @@ class SeatRowTests(SimpleTestCase):
 
         self.assertLess(html.index('Wendy'), html.index('Playing'))
 
+    def test_a_custom_seat_label_is_rendered_unchanged(self):
+        model = RenderModel(seats=(SeatView(
+            position=0, label='Faction: Shadows', color='blue'),))
+
+        html = render_to_string('board/_seats.html',
+                                {'seats': seats.rows(model)})
+
+        self.assertIn('Faction: Shadows', html)
+        self.assertNotIn('(Blue)', html)
+
 
 class LogTests(TestCase):
     def setUp(self):

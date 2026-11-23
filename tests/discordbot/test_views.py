@@ -158,6 +158,7 @@ class PanelTests(NoDiscordMixin, TransactionTestCase):
         text = '\n'.join(item.content for item in view.walk_children()
                           if isinstance(item, discord.ui.TextDisplay))
         self.assertIn('Your hand', text)
+        self.assertIn('\n- ', text)
         self.assertIsInstance(view, discord.ui.LayoutView)
 
     def test_the_panel_labels_its_action_and_parameter(self):

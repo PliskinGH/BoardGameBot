@@ -285,10 +285,14 @@ Use `ZoneView` and `CardView` for hands and other card piles. `SeatView` carries
 public seat labels, active state and counters. `CounterView` carries a named
 counter across seats.
 
-`SeatView.color` is a web display hint for that seat's edges and tokens. Use a
-named host colour (`blue`, `beige`, `orange`, `green`, `red`, `teal`, `purple`)
-or a hex colour such as `#7b4bb7`. An empty or unknown value uses a colour based
-on the seat position. Custom colours need no host CSS change.
+`SeatView.label` is the seat name both the web page and Discord display. The
+game chooses it: a player name, a faction, a team or another convention.
+
+`SeatView.color` is a board-rendering hint for that seat's edges and tokens; it
+is not displayed as text. Use a named host colour (`blue`, `beige`, `orange`,
+`green`, `red`, `teal`, `purple`) or a hex colour such as `#7b4bb7`. An empty or
+unknown value uses a colour based on the seat position. Custom colours need no
+host CSS change.
 
 ### Grid boards
 

@@ -144,17 +144,19 @@ def score_lines(scores: Iterable[dict[str, Any]]) -> list[str]:
 
 
 def private_lines(model: RenderModel) -> list[str]:
-    """Return the private zones one seat may see, in display order."""
+    """Return the private zones one seat may see, as bullet lists."""
     lines = []
     for zone in model.zones:
         if not zone.private:
             continue
-        parts = [card.label for card in zone.cards]
+        lines.append(f'**{zone.label}**')
+        lines.extend(f'- {card.label}' for card in zone.cards)
         if zone.hidden_count is not None:
-            parts.append(str(_n('%(count)s hidden', '%(count)s hidden',
-                                zone.hidden_count)
-                             % {'count': zone.hidden_count}))
-        lines.append(f'**{zone.label}**: ' + (', '.join(parts) or EMPTY))
+            hidden = _n('%(count)s hidden', '%(count)s hidden',
+                        zone.hidden_count) % {'count': zone.hidden_count}
+            lines.append(f'- {hidden}')
+        elif not zone.cards:
+            lines.append(f'- {EMPTY}')
     if not lines:
         lines.append(str(_('No private information in this game.')))
     return lines

@@ -34,15 +34,15 @@
         {% for cell in grid.cells %}
         <g class="board-grid-cell kind-{{ cell.kind }}{% for token in cell.tokens %} token-owner-{{ token.owner }}{% endfor %}"
            tabindex="0" role="button" aria-pressed="false"
-           aria-label="{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}{% if cell.label %}: {{ cell.label }}{% endif %}{% for token in cell.tokens %}; {{ token.detail|default:token.label }}{% endfor %}"
-           data-cell-id="{{ cell.column }}:{{ cell.row }}"
+           aria-label="{% blocktranslate with column=cell.column_number row=cell.row_number %}Row {{ row }}, column {{ column }}{% endblocktranslate %}{% if cell.label %}: {{ cell.label }}{% endif %}{% for token in cell.tokens %}; {{ token.detail|default:token.label }}{% endfor %}"
+           data-cell-id="{{ cell.row }}:{{ cell.column }}"
            data-cell-label="{% if cell.label %}{{ cell.label }}{% else %}{% translate 'Empty cell' %}{% endif %}"
-           data-cell-position="{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}"
+           data-cell-position="{% blocktranslate with column=cell.column_number row=cell.row_number %}Row {{ row }}, column {{ column }}{% endblocktranslate %}"
            data-cell-kind="{{ cell.kind }}"
            data-cell-tokens="{% for token in cell.tokens %}{{ token.detail|default:token.label }}{% if not forloop.last %}, {% endif %}{% endfor %}">
           <polygon class="board-grid-polygon" points="{{ cell.points }}">
             {% if cell.label %}<title>{{ cell.label }}</title>
-            {% else %}<title>{% blocktranslate with column=cell.column_number row=cell.row_number %}Column {{ column }}, row {{ row }}{% endblocktranslate %}</title>{% endif %}
+            {% else %}<title>{% blocktranslate with column=cell.column_number row=cell.row_number %}Row {{ row }}, column {{ column }}{% endblocktranslate %}</title>{% endif %}
           </polygon>
           {% if cell.kind == 'cache' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">C</text>
           {% elif cell.kind == 'objective' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">★</text>{% endif %}

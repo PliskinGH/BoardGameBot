@@ -38,15 +38,15 @@ class GridRowTests(SimpleTestCase):
         self.assertEqual(rows['cells'][1][0]['kind'], 'objective')
         self.assertEqual(rows['cells'][1][1]['kind'], 'hidden')
 
-    def test_a_grid_exposes_numbered_headers(self):
+    def test_a_grid_exposes_zero_based_headers(self):
         model = RenderModel(board=GridView(columns=2, rows=1, cells=(
             CellView(column=0, row=0, kind='hidden'),)))
 
         rows = grid.rows(model)
 
-        self.assertEqual(rows['column_numbers'], [1, 2])
-        self.assertEqual(rows['cells'][0][0]['column_number'], 1)
-        self.assertEqual(rows['cells'][0][0]['row_number'], 1)
+        self.assertEqual(rows['column_numbers'], [0, 1])
+        self.assertEqual(rows['cells'][0][0]['column_number'], 0)
+        self.assertEqual(rows['cells'][0][0]['row_number'], 0)
 
     def test_the_state_includes_a_grid_only_when_there_is_one(self):
         model = RenderModel(
@@ -217,7 +217,7 @@ class GridRowTests(SimpleTestCase):
         self.assertIn('tabindex="0"', html)
         self.assertIn('data-cell-id="0:0"', html)
         self.assertIn('data-cell-label="Oak tree"', html)
-        self.assertIn('data-cell-position="Column 1, row 1"', html)
+        self.assertIn('data-cell-position="Row 0, column 0"', html)
         self.assertIn('data-cell-tokens="N1"', html)
         self.assertIn('role="group"', html)
 
@@ -243,7 +243,7 @@ class GridRowTests(SimpleTestCase):
     def test_the_grid_template_marks_each_kind_and_meeple(self):
         rows = {
             'columns': 2, 'rows': 1, 'hexes': False,
-            'column_numbers': [1, 2],
+            'column_numbers': [0, 1],
             'cells': [[
                 {'column': 0, 'row': 0, 'label': '',
                  'kind': 'hidden',

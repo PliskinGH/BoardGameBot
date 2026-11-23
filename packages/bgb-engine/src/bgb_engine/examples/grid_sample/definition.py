@@ -190,19 +190,19 @@ class GridSampleGame:
         if cell not in self._move_targets(state, action.actor):
             raise IllegalAction('Move to one of the adjacent free cells.')
         state['meeples'][str(action.actor)] = cell
-        log = [LogEntry(f'{self._name(ctx, action.actor)} moves to {cell}.')]
+        log = [LogEntry(f'{self._name(ctx, action.actor)} moved to {cell}.')]
         revealed = cell not in state['contents']
         if revealed:
             content = self._reveal(state, hidden, cell)
             state['counters'][EXPLORED][action.actor] += 1
             if content['kind'] == 'cache':
                 state['counters'][SUPPLY][action.actor] += CACHE_SUPPLY
-                log.append(LogEntry(f'{self._name(ctx, action.actor)} finds '
+                log.append(LogEntry(f'{self._name(ctx, action.actor)} found '
                                     f'a cache.'))
             elif content['kind'] == 'objective':
                 log.append(LogEntry(
                     f"{self._name(ctx, int(content['seat']))}'s objective "
-                    f'is revealed.'))
+                    f'was revealed.'))
         return self._advance(ctx, action.actor, state, hidden, log, revealed)
 
     def _scout(self, ctx: Context, action: Action, state: dict[str, Any],
@@ -212,12 +212,12 @@ class GridSampleGame:
             raise IllegalAction('Scout one of the adjacent hidden free cells.')
         if cell not in hidden['caches']:
             hidden['caches'] = [*hidden['caches'], cell]
-        log = [LogEntry(f'{self._name(ctx, action.actor)} scouts {cell}.')]
+        log = [LogEntry(f'{self._name(ctx, action.actor)} scouted {cell}.')]
         return self._advance(ctx, action.actor, state, hidden, log, False)
 
     def _pass(self, ctx: Context, action: Action, state: dict[str, Any],
               hidden: dict[str, Any]) -> Transition:
-        log = [LogEntry(f'{self._name(ctx, action.actor)} passes.')]
+        log = [LogEntry(f'{self._name(ctx, action.actor)} passed.')]
         return self._advance(ctx, action.actor, state, hidden, log, False)
 
     def _advance(self, ctx: Context, actor: int, state: dict[str, Any],

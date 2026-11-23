@@ -89,6 +89,45 @@ class BoardEmbedTests(TestCase):
         self.assertEqual(embeds.private_lines(model),
                          ['**Your hand**', '- A', '- B'])
 
+    def test_private_changes_only_list_changed_cards(self):
+        before = RenderModel(zones=(ZoneView(
+            kind='hand', label='Your hand', private=True,
+            cards=(CardView(id='a', label='A'), CardView(id='b', label='B')),
+        ),))
+        after = RenderModel(zones=(ZoneView(
+            kind='hand', label='Your hand', private=True,
+            cards=(CardView(id='a', label='A'), CardView(id='c', label='C')),
+        ),))
+
+        self.assertEqual(embeds.private_changes(before, after),
+                         ['**Your hand**', '- Added: C', '- Removed: B'])
+
+    def test_private_changes_are_empty_when_nothing_changed(self):
+        model = RenderModel(zones=(ZoneView(
+            kind='hand', label='Your hand', private=True,
+            cards=(CardView(id='a', label='A'),),
+        ),))
+
+        self.assertEqual(embeds.private_changes(model, model), [])
+
+    def test_private_changes_embed_lists_the_changed_cards(self):
+        before = RenderModel(zones=(ZoneView(
+            kind='hand', label='Your hand', private=True,
+            cards=(CardView(id='a', label='A'), CardView(id='b', label='B')),
+        ),))
+        after = RenderModel(zones=(ZoneView(
+            kind='hand', label='Your hand', private=True,
+            cards=(CardView(id='a', label='A'), CardView(id='c', label='C')),
+        ),))
+
+        embed = embeds.private_changes_embed(
+            self.match, before, after, 'Card Sample Game')
+
+        self.assertIsNotNone(embed)
+        self.assertIn('private changes', embed.title)
+        self.assertIn('- Added: C', embed.description)
+        self.assertIn('- Removed: B', embed.description)
+
     def test_the_recap_lists_the_scores(self):
         embed = embeds.recap_embed(
             self.match, {'scores': [{'name': 'Wendy', 'coins': 3}]},

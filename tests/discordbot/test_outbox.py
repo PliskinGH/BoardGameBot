@@ -166,6 +166,21 @@ class DeliveryTests(NoDiscordMixin, TransactionTestCase):
         edit.assert_awaited_once()
         self.assertEqual(edit.await_args.args[2], 900)
 
+    def test_starting_a_match_pings_the_first_active_seat(self):
+        self.match, host, guest = setup_match()
+        matches.join_match(self.match.pk, guest)
+        self.bot = FakeBot(FakeChannel(100))
+        send = mock.AsyncMock(return_value=900)
+        edit = mock.AsyncMock()
+        delete = mock.AsyncMock()
+        self._run(send, edit, delete)
+        send.reset_mock()
+
+        matches.start_match(self.match.pk, host)
+        self._run(send, edit, delete)
+
+        self.assertIn('<@42>', send.await_args.kwargs['content'])
+
     def test_a_new_active_seat_replaces_and_pings(self):
         send = mock.AsyncMock(return_value=901)
         edit = mock.AsyncMock()
@@ -329,6 +344,7 @@ class DeliveryTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(message.edits, [{'view': None}])
         self.assertEqual(send.await_args.args[1], 700)
         self.assertIsNotNone(send.await_args.args[3])
+        self.assertIn('<@42>', send.await_args.kwargs['content'])
         self.assertEqual(edit.await_args.args[1], 100)
         self.assertTrue(edit.await_args.kwargs['clear_view'])
         delete.assert_awaited_once_with(self.bot, 700, 900)

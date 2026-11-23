@@ -47,8 +47,8 @@ def _table_rows(board: GridView,
             line.append({
                 'column': column,
                 'row': row,
-                'column_number': column + 1,
-                'row_number': row + 1,
+                'column_number': column,
+                'row_number': row,
                 'label': cell.label if cell else '',
                 'kind': cell.kind if cell else 'hidden',
                 'tokens': [{'node': token.node,
@@ -62,7 +62,7 @@ def _table_rows(board: GridView,
         rows.append(line)
     return {'mode': 'table', 'columns': board.columns, 'rows': board.rows,
             'hexes': board.hexes,
-            'column_numbers': list(range(1, board.columns + 1)),
+            'column_numbers': list(range(board.columns)),
             'cells': rows}
 
 
@@ -94,8 +94,8 @@ def _svg_rows(board: GridView,
         cell_rows.append({
             'column': cell.column,
             'row': cell.row,
-            'column_number': cell.column + 1,
-            'row_number': cell.row + 1,
+            'column_number': cell.column,
+            'row_number': cell.row,
             'label': cell.label,
             'kind': cell.kind,
             'points': _format_points(points),

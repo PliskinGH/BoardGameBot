@@ -143,12 +143,14 @@ class FakeChannel:
         self.type = discord.ChannelType.text
         self.parent_id: int | None = None
         self.messages: list[FakeMessage] = []
+        self.sent: list[dict[str, Any]] = []
         self.by_id: dict[int, FakeMessage] = {}
         self.threads: list[FakeThread] = []
 
     async def send(self, **kwargs: Any) -> FakeMessage:
         message = FakeMessage(500 + len(self.messages), parent_id=self.id)
         self.messages.append(message)
+        self.sent.append(kwargs)
         self.by_id[message.id] = message
         return message
 

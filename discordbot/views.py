@@ -1,9 +1,10 @@
 """The controls a match is played with, and the state they re-resolve."""
 
 import hashlib
+import logging
 import re
 import secrets
-from typing import Any
+from typing import Any, cast
 
 import discord
 from django.conf import settings
@@ -34,6 +35,8 @@ NONCE_HEX_LENGTH = NONCE_SIZE * 2
 ID_LIMIT = 100
 # Actions one panel offers; the sixth row does not exist.
 MAX_ACTIONS = 5
+
+logger = logging.getLogger(__name__)
 
 
 def panel_token(match: Match, model: RenderModel,
@@ -211,6 +214,11 @@ async def open_panel(interaction: discord.Interaction, pk: int) -> None:
         return
     token = panel_token(match, model, position)
     nonce = panel_nonce()
+    if any(zone.private for zone in model.zones):
+        url = await db.run_db(web_url, match)
+        await replies.reply(
+            interaction,
+            embed=embeds.private_embed(match, model, game_name(match), url))
     await replies.reply(interaction,
                         view=panel_view(match, model, token, nonce))
 
@@ -674,12 +682,20 @@ def parameter_options(model: RenderModel,
     return options
 
 
+def closed_panel_view(model: RenderModel) -> discord.ui.LayoutView:
+    """Return a panel with no controls after its action was applied."""
+    view = discord.ui.LayoutView(timeout=None)
+    lines = [str(_('Status: %(status)s') % {'status': model.status})]
+    view.add_item(discord.ui.TextDisplay(
+        embeds.clip('\n'.join(lines), LAYOUT_TEXT_LIMIT)))
+    return view
+
+
 def panel_view(match: Match, model: RenderModel,
                token: str, nonce: str) -> discord.ui.LayoutView:
-    """Return the private moves panel of one player."""
+    """Return the moves panel of one player; private data lives in an embed."""
     view = discord.ui.LayoutView(timeout=None)
-    lines = embeds.private_lines(model)
-    lines.append(str(_('Status: %(status)s') % {'status': model.status}))
+    lines = [str(_('Status: %(status)s') % {'status': model.status})]
     view.add_item(discord.ui.TextDisplay(
         embeds.clip('\n'.join(lines), LAYOUT_TEXT_LIMIT)))
     for index, option in enumerate(model.actions[:MAX_ACTIONS]):
@@ -692,7 +708,9 @@ def panel_view(match: Match, model: RenderModel,
             view.add_item(discord.ui.TextDisplay(
                 f'**{embeds.clip(option.label, ACTION_LABEL_LIMIT)}**'))
             view.add_item(discord.ui.ActionRow(MatchParamSelect(
-                match.pk, token, nonce, index, 0, placeholder=param.label,
+                match.pk, token, nonce, index, 0,
+                placeholder=embeds.clip(f'{option.label}: {param.label}',
+                                        PLACEHOLDER_LIMIT),
                 options=parameter_options(model, param))))
         else:
             view.add_item(discord.ui.ActionRow(MatchFormButton(
@@ -733,10 +751,32 @@ async def apply_choice(interaction: discord.Interaction, pk: int, token: str,
         await replies.reply(interaction, content=errors.refusal_text(error))
         return
     new_position = await db.run_db(viewer_position, match, player)
-    model = await db.run_db(render_model, match, player)
-    await interaction.response.edit_message(
-        view=panel_view(match, model,
-                        panel_token(match, model, new_position), nonce))
+    updated = await db.run_db(render_model, match, player)
+    try:
+        await interaction.response.edit_message(
+            view=closed_panel_view(updated))
+    except discord.HTTPException:
+        logger.exception('Could not close the old panel')
+        if not interaction.response.is_done():
+            await interaction.response.defer(ephemeral=True)
+    public_text = await db.run_db(
+        embeds.public_action_text, match, option.label)
+    if interaction.channel is not None:
+        try:
+            await cast(Any, interaction.channel).send(content=public_text)
+        except discord.HTTPException:
+            logger.exception('Could not post action %s', match.pk)
+    url = await db.run_db(web_url, match)
+    changes = await db.run_db(
+        embeds.private_changes_embed, match, model, updated,
+        game_name(match), url)
+    if changes is not None:
+        await replies.reply(interaction, embed=changes)
+    if updated.actions:
+        await replies.reply(
+            interaction,
+            view=panel_view(match, updated,
+                            panel_token(match, updated, new_position), nonce))
 
 
 

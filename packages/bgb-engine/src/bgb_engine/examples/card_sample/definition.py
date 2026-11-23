@@ -212,7 +212,8 @@ class CardSampleGame:
         hand = [entry for entry in hand if entry['id'] != card_id]
         private[action.actor]['hand'] = hand
         state['discard'].append(card.to_dict())
-        log = [LogEntry(f'{self._name(ctx, action.actor)} plays {card.label}.')]
+        log = [LogEntry(f'{self._name(ctx, action.actor)} played '
+                        f'{card.label}.')]
 
         if card.value == SWAP:
             targets = tuple(seat.position for seat in ctx.seats
@@ -243,15 +244,15 @@ class CardSampleGame:
         counters = Counters.from_dict(state['counters'])
         state['counters'] = counters.with_swap(
             COINS, action.actor, target).as_dict()
-        log = [LogEntry(f'{self._name(ctx, action.actor)} swaps counters with '
-                        f'{self._name(ctx, target)}.')]
+        log = [LogEntry(f'{self._name(ctx, action.actor)} swapped counters '
+                        f'with {self._name(ctx, target)}.')]
         close = PendingSpec(seat=action.actor, kind=choice.kind, close=True)
         return self._end_turn(ctx, state, hidden, private, action.actor, log,
                               pending=(close,))
 
     def _pass(self, ctx: Context, action: Action, state: dict[str, Any],
               hidden: dict[str, Any], private: dict[int, dict[str, Any]]) -> Transition:
-        log = [LogEntry(f'{self._name(ctx, action.actor)} passes.')]
+        log = [LogEntry(f'{self._name(ctx, action.actor)} passed.')]
         return self._end_turn(ctx, state, hidden, private, action.actor, log,
                               draw=False)
 

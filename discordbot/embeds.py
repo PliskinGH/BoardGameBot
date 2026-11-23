@@ -162,6 +162,35 @@ def private_lines(model: RenderModel) -> list[str]:
     return lines
 
 
+def private_changes(before: RenderModel,
+                    after: RenderModel) -> list[str]:
+    """Return only the private card changes one action made."""
+    old = {zone.label: zone for zone in before.zones if zone.private}
+    lines = []
+    for zone in after.zones:
+        if not zone.private:
+            continue
+        previous = old.get(zone.label)
+        old_cards = ({card.id: card.label for card in previous.cards}
+                     if previous is not None else {})
+        new_cards = {card.id: card.label for card in zone.cards}
+        added = [label for card_id, label in new_cards.items()
+                 if card_id not in old_cards]
+        removed = [label for card_id, label in old_cards.items()
+                   if card_id not in new_cards]
+        old_hidden = previous.hidden_count if previous is not None else None
+        hidden_changed = old_hidden != zone.hidden_count
+        if not added and not removed and not hidden_changed:
+            continue
+        lines.append(f'**{zone.label}**')
+        lines.extend(f'- Added: {label}' for label in added)
+        lines.extend(f'- Removed: {label}' for label in removed)
+        if hidden_changed:
+            lines.append(f'- Hidden: {old_hidden or 0} -> '
+                         f'{zone.hidden_count or 0}')
+    return lines
+
+
 def board_embed(match: Match, model: RenderModel, game_name: str,
                 pending: PendingChoice | None = None,
                 log: Iterable[dict[str, Any]] = (),
@@ -219,6 +248,20 @@ def recap_embed(match: Match, summary: dict[str, Any], game_name: str,
     return fit(embed)
 
 
+def public_action_text(match: Match, action_label: str) -> str:
+    """Return the public confirmation and log of one applied action."""
+    lines = [str(_('Action applied: %(action)s')
+                 % {'action': action_label})]
+    record = match.actions.order_by('-seq').first()
+    if record is not None:
+        result = record.result if isinstance(record.result, dict) else {}
+        for entry in result.get('log', []):
+            text = entry.get('text') if isinstance(entry, dict) else ''
+            if text:
+                lines.append(f'- {text}')
+    return clip('\n'.join(lines), CONTENT_LIMIT)
+
+
 def private_embed(match: Match, model: RenderModel, game_name: str,
                   web_url: str = '') -> discord.Embed:
     """Return the private information of one seat, and what it is waiting for."""
@@ -233,6 +276,23 @@ def private_embed(match: Match, model: RenderModel, game_name: str,
         colour=PLAYING, url=web_url or None)
     embed.add_field(name=str(_('Status')),
                     value=clip(model.status, FIELD_VALUE_LIMIT))
+    embed.set_footer(text=clip(f'Match #{match.pk}, rules v{match.rules_version}',
+                               FOOTER_LIMIT))
+    return fit(embed)
+
+
+def private_changes_embed(match: Match, before: RenderModel,
+                          after: RenderModel, game_name: str,
+                          web_url: str = '') -> discord.Embed | None:
+    """Return an embed of only the private changes one action made."""
+    lines = private_changes(before, after)
+    if not lines:
+        return None
+    embed = discord.Embed(
+        title=clip(f'{match_title(match, game_name)} (private changes)',
+                   TITLE_LIMIT),
+        description=clip('\n'.join(lines), DESCRIPTION_LIMIT),
+        colour=PLAYING, url=web_url or None)
     embed.set_footer(text=clip(f'Match #{match.pk}, rules v{match.rules_version}',
                                FOOTER_LIMIT))
     return fit(embed)

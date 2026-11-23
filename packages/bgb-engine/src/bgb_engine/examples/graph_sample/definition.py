@@ -84,7 +84,7 @@ class GraphSampleGame:
             return Transition(
 
                 state=state, active=None, phase=FINISHED, over=True,
-                log=(LogEntry(f'{self._name(ctx, action.actor)} reaches '
+                log=(LogEntry(f'{self._name(ctx, action.actor)} reached '
                               'the finish.'),),
                 outbox=(OutboxItem(kind='match_over',
                                    payload={'scores': scores}),))
@@ -92,7 +92,7 @@ class GraphSampleGame:
         following = TurnOrder(positions).after(action.actor)
         return Transition(
             state=state, active=following, phase=PHASE,
-            log=(LogEntry(f'{self._name(ctx, action.actor)} advances to '
+            log=(LogEntry(f'{self._name(ctx, action.actor)} advanced to '
                           f'{self._node_label(next_node)}.'),))
 
     def view(self, ctx: Context, position: int | None) -> RenderModel:

@@ -280,8 +280,10 @@ class PlayCommandTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.act, interaction, None)
 
-        [message] = interaction.response.messages
-        self.assertIsNotNone(message['view'])
+        [private] = interaction.response.messages
+        self.assertIsNotNone(private['embed'])
+        self.assertTrue(any(message.get('view')
+                            for message in interaction.followup.sent))
 
     def test_hand_shows_only_the_callers_hand(self):
         mark_hand(self.match, 0, 'ZEBRA')

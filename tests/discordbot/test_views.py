@@ -153,13 +153,29 @@ class PanelTests(NoDiscordMixin, TransactionTestCase):
 
         asyncio.run(views.open_panel(interaction, self.match.pk))
 
-        [message] = interaction.response.messages
-        view = message['view']
+        [private] = interaction.response.messages
+        self.assertIn('Your hand', private['embed'].description)
+        self.assertIn('\n- ', private['embed'].description)
+        [panel] = interaction.followup.sent
+        view = panel['view']
         text = '\n'.join(item.content for item in view.walk_children()
                           if isinstance(item, discord.ui.TextDisplay))
-        self.assertIn('Your hand', text)
-        self.assertIn('\n- ', text)
+        self.assertNotIn('Your hand', text)
         self.assertIsInstance(view, discord.ui.LayoutView)
+
+    def test_the_panel_has_no_plain_private_information(self):
+        player = self.match.active_seat.player
+        position = views.viewer_position(self.match, player)
+        model = views.render_model(self.match, player)
+
+        view = views.panel_view(self.match, model,
+                                views.panel_token(self.match, model, position),
+                                NONCE)
+        text = '\n'.join(item.content for item in view.walk_children()
+                         if isinstance(item, discord.ui.TextDisplay))
+
+        self.assertNotIn('Your hand', text)
+        self.assertIn('Status:', text)
 
     def test_the_panel_labels_its_action_and_parameter(self):
         player = self.match.active_seat.player
@@ -168,15 +184,12 @@ class PanelTests(NoDiscordMixin, TransactionTestCase):
 
         view = views.panel_view(self.match, model,
                                 views.panel_token(self.match, model, position), NONCE)
-        text = '\n'.join(item.content for item in view.walk_children()
-                          if isinstance(item, discord.ui.TextDisplay))
         row = next(item for item in view.walk_children()
                    if isinstance(item, discord.ui.ActionRow))
         select = next(item for item in row.children
                       if isinstance(item, views.MatchParamSelect))
 
-        self.assertIn('Play a card', text)
-        self.assertEqual(select.item.placeholder, 'Card')
+        self.assertEqual(select.item.placeholder, 'Play a card: Card')
 
     def test_a_seat_whose_turn_it_is_not_is_told_so(self):
         interaction = interaction_for(self.players[1], self.match)
@@ -194,16 +207,13 @@ class PanelTests(NoDiscordMixin, TransactionTestCase):
 
         view = views.panel_view(match, model,
                                 views.panel_token(match, model, position), NONCE)
-        text = '\n'.join(item.content for item in view.walk_children()
-                          if isinstance(item, discord.ui.TextDisplay))
         selects = [item for row in view.walk_children()
                    if isinstance(row, discord.ui.ActionRow)
                    for item in row.children
                    if isinstance(item, views.MatchParamSelect)]
 
-        self.assertIn('Move', text)
-        self.assertIn('Scout', text)
-        self.assertEqual(selects[0].item.placeholder, 'Cell')
+        self.assertEqual(selects[0].item.placeholder, 'Move: Cell')
+        self.assertEqual(selects[1].item.placeholder, 'Scout: Cell')
         self.assertTrue(selects[0].item.options[0].label.startswith('Column: '))
 
     def test_a_player_without_a_seat_is_told_so(self):
@@ -335,6 +345,39 @@ class ApplyChoiceTests(NoDiscordMixin, TransactionTestCase):
         self.match.refresh_from_db()
         self.assertEqual(self.match.version, 1)
         self.assertTrue(interaction.response.edits)
+        closed = interaction.response.edits[0]['view']
+        self.assertIsInstance(closed, discord.ui.LayoutView)
+        self.assertFalse(any(isinstance(item, discord.ui.ActionRow)
+                             for item in closed.walk_children()))
+        [message] = interaction.channel.sent
+        self.assertIn('Action applied: Play a card', message['content'])
+        self.assertIn('played', message['content'])
+        self.assertNotIn('Your hand', message['content'])
+        [private] = interaction.followup.sent
+        self.assertIn('- Added:', private['embed'].description)
+        self.assertIn('- Removed:', private['embed'].description)
+        self.assertNotIn('ZEBRA', private['embed'].description)
+
+    def test_a_panel_is_sent_without_private_changes(self):
+        match, _players = started_match(slug='grid-sample-game')
+        player = match.active_seat.player
+        player.discord_user_id = 99942
+        player.discord_name = player.username
+        player.save(update_fields=['discord_user_id', 'discord_name'])
+        match.seats.filter(position=1).update(player=player)
+        match.refresh_from_db()
+        model = views.render_model(match, player)
+        token = views.panel_token(
+            match, model, views.viewer_position(match, player))
+        interaction = interaction_for(player, match)
+
+        asyncio.run(views.apply_choice(interaction, match.pk, token, NONCE,
+                                       0, {0: 0}))
+
+        self.assertTrue(any('view' in message
+                            for message in interaction.followup.sent))
+        self.assertFalse(any('embed' in message
+                             for message in interaction.followup.sent))
 
     def test_a_panel_follows_the_next_seat_for_a_multi_seat_player(self):
         self.match.seats.filter(position=1).update(player=self.player)
@@ -348,6 +391,14 @@ class ApplyChoiceTests(NoDiscordMixin, TransactionTestCase):
         self.match.refresh_from_db()
         self.assertEqual(views.viewer_position(self.match, self.player), 1)
         self.assertTrue(interaction.response.edits)
+        closed = interaction.response.edits[0]['view']
+        self.assertIsInstance(closed, discord.ui.LayoutView)
+        self.assertFalse(any(isinstance(item, discord.ui.ActionRow)
+                             for item in closed.walk_children()))
+        view = next(message['view'] for message in interaction.followup.sent
+                    if message.get('view') is not None)
+        self.assertTrue(any(isinstance(item, discord.ui.ActionRow)
+                            for item in view.walk_children()))
 
     def test_a_stale_panel_is_refused(self):
         token = self._token()

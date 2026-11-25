@@ -200,9 +200,9 @@ class GridRowTests(SimpleTestCase):
     def test_a_hex_grid_offers_cell_details_and_zoom_controls(self):
         model = RenderModel(board=GridView(
             columns=1, rows=1, hexes=True,
-            cells=(CellView(column=0, row=0, label='Oak tree',
+            cells=(CellView(column=0, row=0, label='North Field',
                             kind='tree',
-                            tokens=(TokenView(node='0,0', label='N1',
+                            tokens=(TokenView(node='0,0', label='T1',
                                               owner=0),)),)))
 
         html = render_to_string('board/_grid.html',
@@ -216,29 +216,156 @@ class GridRowTests(SimpleTestCase):
         self.assertIn('data-board-detail', html)
         self.assertIn('tabindex="0"', html)
         self.assertIn('data-cell-id="0:0"', html)
-        self.assertIn('data-cell-label="Oak tree"', html)
+        self.assertIn('data-cell-label="North Field"', html)
+        self.assertIn('board-grid-label', html)
         self.assertIn('data-cell-position="Row 0, column 0"', html)
-        self.assertIn('data-cell-tokens="N1"', html)
+        self.assertIn('data-cell-tokens="T1"', html)
         self.assertIn('role="group"', html)
 
     def test_quantity_tokens_render_a_suffix_and_detail(self):
         model = RenderModel(board=GridView(
             columns=1, rows=1, hexes=True,
-            cells=(CellView(column=0, row=0, kind='cave',
-                            tokens=(TokenView(node='0,0', label='S',
+            cells=(CellView(column=0, row=0, kind='terrain',
+                            tokens=(TokenView(node='0,0', label='T',
                                               count=3,
-                                              detail='3 Spores'),)),)))
+                                              detail='3 tokens'),)),)))
 
         rows = grid.rows(model)
         token = rows['cells'][0]['tokens'][0]
         html = render_to_string('board/_grid.html', {'grid': rows})
 
         self.assertEqual(token['count'], 3)
-        self.assertEqual(token['detail'], '3 Spores')
-        self.assertIn('data-cell-tokens="3 Spores"', html)
-        self.assertIn('class="board-grid-token-count"', html)
-        self.assertIn('x 3', html)
+        self.assertEqual(token['detail'], '3 tokens')
+        self.assertIn('data-cell-tokens="3 tokens"', html)
+        self.assertIn('board-grid-token-count', html)
+        self.assertIn('×3', html)
         self.assertIn('r="16"', html)
+
+    def test_token_colours_and_inks_are_readable(self):
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, label='North Field',
+                            kind='terrain',
+                            tokens=(TokenView(node='0,0', label='B', count=3,
+                                              detail='3 tokens',
+                                              color='gold'),
+                                    TokenView(node='0,0', label='T', count=1,
+                                              detail='1 token',
+                                              color='gray'))),),))
+
+        rows = grid.rows(model)
+        gold_token, gray_token = rows['cells'][0]['tokens']
+        html = render_to_string('board/_grid.html', {'grid': rows})
+
+        self.assertEqual(gold_token['color'], 'var(--bgb-seat-gold)')
+        self.assertEqual(gold_token['ink'], '#212529')
+        self.assertEqual(gray_token['color'], 'var(--bgb-seat-gray)')
+        self.assertEqual(gray_token['ink'], '#fff')
+        self.assertIn('--token-color: var(--bgb-seat-gold)', html)
+        self.assertIn('--token-ink: #212529', html)
+        self.assertIn('--token-color: var(--bgb-seat-gray)', html)
+        self.assertIn('board-grid-label', html)
+        self.assertIn('data-cell-label="North Field"', html)
+
+    def test_beige_tokens_keep_white_ink(self):
+        model = RenderModel(
+            board=GridView(
+                columns=1, rows=1, hexes=True,
+                cells=(CellView(column=0, row=0, kind='terrain',
+                                tokens=(TokenView(node='0,0', label='T',
+                                                  owner=0),)),)),
+            seats=(SeatView(position=0, label='Beige', color='beige'),))
+
+        token = grid.rows(model)['cells'][0]['tokens'][0]
+
+        self.assertEqual(token['color'], 'var(--bgb-seat-beige)')
+        self.assertEqual(token['ink'], '#fff')
+
+    def test_six_tokens_fill_top_rows_without_overlapping(self):
+        tokens = tuple(TokenView(node='0,0', label=str(index), count=2,
+                                 detail=f'{index} tokens')
+                       for index in range(6))
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, kind='terrain',
+                            tokens=tokens),)))
+
+        rows = grid.rows(model)
+        cell = rows['cells'][0]
+        positioned = cell['tokens']
+
+        self.assertEqual([round(token['x'] - cell['x'], 2)
+                          for token in positioned],
+                         [-18.0, 18.0, -18.0, 18.0, -18.0, 18.0])
+        self.assertEqual([round(token['y'] - cell['y'], 2)
+                          for token in positioned],
+                         [-36.0, -36.0, 0.0, 0.0, 36.0, 36.0])
+        self.assertEqual([token['count_anchor'] for token in positioned],
+                         ['end', 'start', 'end', 'start', 'end', 'start'])
+        self.assertTrue(cell['hide_label'])
+
+    def test_three_tokens_keep_the_cell_name(self):
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, label='North Field',
+                            kind='terrain',
+                            tokens=(TokenView(node='0,0', label='T'),
+                                    TokenView(node='0,0', label='B'),
+                                    TokenView(node='0,0', label='T'))),)))
+
+        cell = grid.rows(model)['cells'][0]
+        html = render_to_string('board/_grid.html',
+                                {'grid': grid.rows(model)})
+
+        self.assertEqual(round(cell['label_y'] - cell['y'], 2), 40.0)
+        self.assertEqual(len(cell['label_lines']), 1)
+        self.assertIn('board-grid-label', html)
+        self.assertIn('data-cell-label="North Field"', html)
+
+    def test_a_long_cell_name_wraps_to_two_lines(self):
+        cells = tuple(
+            CellView(column=column, row=0, kind='terrain',
+                     label='Northern Post' if column == 0 else '')
+            for column in range(10))
+        model = RenderModel(board=GridView(
+            columns=10, rows=1, hexes=True, cells=cells))
+
+        cell = grid.rows(model)['cells'][0]
+        html = render_to_string('board/_grid.html',
+                                {'grid': grid.rows(model)})
+
+        self.assertEqual([line['text'] for line in cell['label_lines']],
+                         ['Northern', 'Post'])
+        self.assertIn('<tspan', html)
+        self.assertIn('Northern', html)
+        self.assertIn('Post', html)
+
+    def test_four_tokens_keep_the_cell_name(self):
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, label='North Field',
+                            kind='terrain',
+                            tokens=tuple(TokenView(node='0,0', label=str(i))
+                                         for i in range(4))),)))
+
+        html = render_to_string('board/_grid.html',
+                                {'grid': grid.rows(model)})
+
+        self.assertIn('board-grid-label', html)
+
+    def test_five_tokens_hide_the_cell_name(self):
+        model = RenderModel(board=GridView(
+            columns=1, rows=1, hexes=True,
+            cells=(CellView(column=0, row=0, label='North Field',
+                            kind='terrain',
+                            tokens=tuple(TokenView(node='0,0', label=str(i))
+                                         for i in range(5))),)))
+
+        html = render_to_string('board/_grid.html',
+                                {'grid': grid.rows(model)})
+
+        self.assertNotIn('board-grid-label', html)
+        self.assertIn('data-cell-label="North Field"', html)
 
     def test_the_grid_template_marks_each_kind_and_meeple(self):
         rows = {

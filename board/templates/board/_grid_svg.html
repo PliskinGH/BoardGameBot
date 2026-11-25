@@ -46,15 +46,15 @@
           </polygon>
           {% if cell.kind == 'cache' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">C</text>
           {% elif cell.kind == 'objective' %}<text class="board-grid-marker" x="{{ cell.x }}" y="{{ cell.y }}">★</text>{% endif %}
-          {% if cell.label %}<text class="board-grid-label" x="{{ cell.x }}" y="{{ cell.label_y }}">{{ cell.label }}</text>{% endif %}
+          {% if cell.label and not cell.hide_label %}<text class="board-grid-label" x="{{ cell.x }}" y="{{ cell.label_y }}">{% for line in cell.label_lines %}<tspan x="{{ cell.x }}" y="{{ line.y }}">{{ line.text }}</tspan>{% empty %}{{ cell.label }}{% endfor %}</text>{% endif %}
           {% for token in cell.tokens %}
           <g class="board-grid-token{% if token.owner is not None %} token-owner-{{ token.owner }}{% endif %}"
-             {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>
+             {% if token.color or token.ink %}style="{% if token.color %}--token-color: {{ token.color }}; {% endif %}{% if token.ink %}--token-ink: {{ token.ink }}{% endif %}"{% endif %}>
             <circle cx="{{ token.x }}" cy="{{ token.y }}" r="16">
               {% if token.label %}<title>{{ token.detail|default:token.label }}</title>{% endif %}
             </circle>
             {% if token.label %}<text x="{{ token.x }}" y="{{ token.y }}">{{ token.label }}</text>{% endif %}
-            {% if token.count > 1 %}<text class="board-grid-token-count" x="{{ token.x }}" y="{{ token.y }}" dx="18" aria-hidden="true">x {{ token.count }}</text>{% endif %}
+            {% if token.count > 1 %}<text class="board-grid-token-count" x="{{ token.count_x }}" y="{{ token.count_y }}" text-anchor="{{ token.count_anchor }}" aria-hidden="true">×{{ token.count }}</text>{% endif %}
           </g>
           {% endfor %}
         </g>

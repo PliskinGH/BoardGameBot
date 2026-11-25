@@ -68,7 +68,7 @@
   height: 1.5rem;
   border-radius: 50%;
   background: var(--token-color, var(--bs-secondary));
-  color: #fff;
+  color: var(--token-ink, #fff);
   font-weight: 700;
 }
 
@@ -220,7 +220,7 @@
 }
 
 .board-grid-token text {
-  fill: #fff;
+  fill: var(--token-ink, #fff);
   font-size: 13px;
   font-weight: 700;
 }
@@ -228,8 +228,10 @@
 .board-grid-token .board-grid-token-count {
   fill: var(--bs-body-color);
   font-size: 12px;
-  font-weight: 600;
-  text-anchor: start;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--bgb-board-bg);
+  stroke-width: 3px;
 }
 
 .board-grid-edge-lane {

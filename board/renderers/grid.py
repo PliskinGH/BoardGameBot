@@ -6,13 +6,21 @@ from typing import Any
 from bgb_engine.base import (CellView, GridEdgeView, GridView, RenderModel,
                              TokenView)
 
-from .colors import color_for, seat_colors
+from .colors import (color_for, seat_colors, seat_inks, token_color,
+                     token_ink)
 
 VIEW_WIDTH = 1000.0
 VIEW_HEIGHT = 700.0
 PADDING = 60.0
 CONTENT_SIZE = 1000.0
-TOKEN_RADIUS = 22.0
+TOKEN_COLUMNS = 2
+TOKEN_COLUMN_GAP = 36.0
+TOKEN_ROW_TOP = -36.0
+TOKEN_ROW_STEP = 36.0
+LABEL_Y = 40.0
+LABEL_LINE_GAP = 14.0
+LABEL_CHAR_WIDTH = 6.0
+LABEL_PADDING = 6.0
 LANE_GAP = 5.0
 LANE_SIDE_GAP = 4.0
 VIEW_BOX = f'0 0 {int(VIEW_WIDTH)} {int(VIEW_HEIGHT)}'
@@ -26,9 +34,10 @@ def rows(model: RenderModel) -> dict[str, Any] | None:
     if not isinstance(board, GridView):
         return None
     colours = seat_colors(model)
+    inks = seat_inks(model)
     if _has_geometry(board):
-        return _svg_rows(board, colours)
-    return _table_rows(board, colours)
+        return _svg_rows(board, colours, inks)
+    return _table_rows(board, colours, inks)
 
 
 def _has_geometry(board: GridView) -> bool:
@@ -36,8 +45,8 @@ def _has_geometry(board: GridView) -> bool:
             or any(cell.points for cell in board.cells))
 
 
-def _table_rows(board: GridView,
-                colours: dict[int, str]) -> dict[str, Any]:
+def _table_rows(board: GridView, colours: dict[int, str],
+                inks: dict[int, str]) -> dict[str, Any]:
     cells = {(cell.column, cell.row): cell for cell in board.cells}
     rows = []
     for row in range(board.rows):
@@ -56,7 +65,9 @@ def _table_rows(board: GridView,
                             'owner': token.owner,
                             'count': token.count,
                             'detail': token.detail,
-                            'color': color_for(colours, token.owner)}
+                            'color': token_color(token.color, token.owner,
+                                                 colours),
+                            'ink': _token_ink(token, inks)}
                            for token in cell.tokens] if cell else [],
             })
         rows.append(line)
@@ -66,8 +77,8 @@ def _table_rows(board: GridView,
             'cells': rows}
 
 
-def _svg_rows(board: GridView,
-              colours: dict[int, str] | None = None) -> dict[str, Any]:
+def _svg_rows(board: GridView, colours: dict[int, str],
+              inks: dict[int, str]) -> dict[str, Any]:
     cells = sorted(board.cells, key=lambda cell: (cell.row, cell.column))
     cell_points = {(cell.column, cell.row): _cell_points(
         cell, board.hexes, board.hex_orientation) for cell in cells}
@@ -101,8 +112,10 @@ def _svg_rows(board: GridView,
             'points': _format_points(points),
             'x': round(centre[0], 2),
             'y': round(centre[1], 2),
-            'label_y': round(centre[1] + 18, 2),
-            'tokens': _token_rows(cell.tokens, centre, colours),
+            'label_y': round(centre[1] + LABEL_Y, 2),
+            'label_lines': _label_lines(cell.label, points, centre),
+            'hide_label': len(cell.tokens) > 4,
+            'tokens': _token_rows(cell.tokens, centre, colours, inks),
         })
 
     edge_rows = []
@@ -199,6 +212,47 @@ def _normalizer(points: list[Point]) -> tuple[Any, str]:
     return normalise, view_box
 
 
+def _label_lines(label: str, points: tuple[Point, ...],
+                 centre: Point) -> list[dict[str, Any]]:
+    """Split a label at a word boundary when one line would cross the cell."""
+    text = label.strip()
+    if not text:
+        return []
+    y = centre[1] + LABEL_Y
+    if _text_width(text) <= _polygon_width(points, y) - LABEL_PADDING:
+        return [{'text': text, 'y': round(y, 2)}]
+    words = text.split()
+    if len(words) < 2:
+        return [{'text': text, 'y': round(y, 2)}]
+    first_y = y - LABEL_LINE_GAP / 2
+    second_y = y + LABEL_LINE_GAP / 2
+    available = min(_polygon_width(points, first_y),
+                    _polygon_width(points, second_y)) - LABEL_PADDING
+    splits = [(' '.join(words[:index]), ' '.join(words[index:]))
+              for index in range(1, len(words))]
+    first, second = min(
+        splits, key=lambda pair: max(_text_width(pair[0]),
+                                     _text_width(pair[1])))
+    if max(_text_width(first), _text_width(second)) > available:
+        return [{'text': text, 'y': round(y, 2)}]
+    return [{'text': first, 'y': round(first_y, 2)},
+            {'text': second, 'y': round(second_y, 2)}]
+
+
+def _text_width(text: str) -> float:
+    return len(text) * LABEL_CHAR_WIDTH
+
+
+def _polygon_width(points: tuple[Point, ...], y: float) -> float:
+    crossings = []
+    for index, (x1, y1) in enumerate(points):
+        x2, y2 = points[(index + 1) % len(points)]
+        if y1 == y2 or not min(y1, y2) <= y <= max(y1, y2):
+            continue
+        crossings.append(x1 + (y - y1) * (x2 - x1) / (y2 - y1))
+    return max(crossings) - min(crossings) if len(crossings) > 1 else 0.0
+
+
 def _centroid(points: tuple[Point, ...]) -> Point:
     if not points:
         return 0.0, 0.0
@@ -219,29 +273,49 @@ def _centroid(points: tuple[Point, ...]) -> Point:
 
 
 def _token_rows(tokens: tuple[TokenView, ...],
-                centre: Point,
-                colours: dict[int, str] | None = None) -> list[dict[str, Any]]:
+                centre: Point, colours: dict[int, str],
+                inks: dict[int, str]) -> list[dict[str, Any]]:
     result = []
     for index, token in enumerate(tokens):
         offset_x, offset_y = _offset(index, len(tokens))
+        x = round(centre[0] + offset_x, 2)
+        y = round(centre[1] + offset_y, 2)
+        count_x, count_y, count_anchor = _count_position(x, y, offset_x)
         result.append({
             'node': token.node,
             'label': token.label,
             'owner': token.owner,
             'count': token.count,
             'detail': token.detail,
-            'color': color_for(colours or {}, token.owner),
-            'x': round(centre[0] + offset_x, 2),
-            'y': round(centre[1] + offset_y, 2),
+            'color': token_color(token.color, token.owner, colours),
+            'ink': _token_ink(token, inks),
+            'x': x,
+            'y': y,
+            'count_x': count_x,
+            'count_y': count_y,
+            'count_anchor': count_anchor,
         })
     return result
 
 
+def _count_position(x: float, y: float, offset_x: float
+                    ) -> tuple[float, float, str]:
+    if offset_x < 0:
+        return round(x - 18, 2), y, 'end'
+    return round(x + 18, 2), y, 'start'
+
+
+def _token_ink(token: TokenView, inks: dict[int, str]) -> str:
+    if token.color:
+        return token_ink(token.color)
+    return inks.get(token.owner if token.owner is not None else -1, '#fff')
+
+
 def _offset(index: int, count: int) -> tuple[float, float]:
-    if count == 1:
-        return 0.0, -TOKEN_RADIUS
-    angle = 2 * pi * index / count - pi / 2
-    return cos(angle) * TOKEN_RADIUS, sin(angle) * TOKEN_RADIUS
+    row, column = divmod(index, TOKEN_COLUMNS)
+    in_row = min(TOKEN_COLUMNS, count - row * TOKEN_COLUMNS)
+    x = (column - (in_row - 1) / 2) * TOKEN_COLUMN_GAP
+    return x, TOKEN_ROW_TOP + row * TOKEN_ROW_STEP
 
 
 def _lanes(points: tuple[Point, ...], owners: tuple[int, ...],

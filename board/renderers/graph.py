@@ -5,7 +5,8 @@ from typing import Any
 
 from bgb_engine.base import GraphView, RenderModel, TokenView
 
-from .colors import color_for, seat_colors
+from .colors import (color_for, seat_colors, seat_inks, token_color,
+                     token_ink)
 
 VIEW_WIDTH = 1000.0
 VIEW_HEIGHT = 700.0
@@ -20,9 +21,10 @@ def rows(model: RenderModel) -> dict[str, Any] | None:
     if not isinstance(board, GraphView):
         return None
     colours = seat_colors(model)
+    inks = seat_inks(model)
     nodes = _unique_nodes(board)
     positions = _positions(nodes)
-    tokens = _tokens(board, positions, colours)
+    tokens = _tokens(board, positions, colours, inks)
     edges = _edges(board, positions, colours)
     return {
         'view_box': VIEW_BOX,
@@ -81,7 +83,7 @@ def _positions(nodes: list[Any]) -> dict[str, tuple[float, float]]:
 
 def _tokens(board: GraphView,
             positions: dict[str, tuple[float, float]],
-            colours: dict[int, str]
+            colours: dict[int, str], inks: dict[int, str]
             ) -> dict[str, list[dict[str, Any]]]:
     grouped: dict[str, list[TokenView]] = {}
     for token in board.tokens:
@@ -97,7 +99,10 @@ def _tokens(board: GraphView,
                 'node': token.node,
                 'label': token.label,
                 'owner': token.owner,
-                'color': color_for(colours, token.owner),
+                'color': token_color(token.color, token.owner, colours),
+                'ink': (token_ink(token.color) if token.color else
+                        inks.get(token.owner if token.owner is not None
+                                 else -1, '#fff')),
                 'x': round(x + offset_x, 2),
                 'y': round(y + offset_y, 2),
             })

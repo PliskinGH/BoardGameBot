@@ -220,6 +220,7 @@ class TokenView:
     owner: int | None = None
     count: int = 1
     detail: str = ''
+    color: str = ''
 
 
 @dataclass(frozen=True)

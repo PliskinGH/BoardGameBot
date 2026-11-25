@@ -12,7 +12,11 @@ DEFAULT = {
     'red': 'var(--bgb-seat-red)',
     'teal': 'var(--bgb-seat-teal)',
     'purple': 'var(--bgb-seat-purple)',
+    'gold': 'var(--bgb-seat-gold)',
+    'gray': 'var(--bgb-seat-gray)',
 }
+
+DARK_INK = frozenset({'gold', 'orange'})
 
 FALLBACK = (
     DEFAULT['blue'], DEFAULT['beige'], DEFAULT['green'],
@@ -43,3 +47,21 @@ def color_for(colors: dict[int, str], owner: int | None) -> str:
     if owner is None:
         return ''
     return colors.get(owner) or FALLBACK[owner % len(FALLBACK)]
+
+
+def token_color(value: str, owner: int | None,
+                colors: dict[int, str]) -> str:
+    """Return a token's explicit colour, or its owner's colour."""
+    if value:
+        return resolve(value, owner or 0)
+    return color_for(colors, owner)
+
+
+def token_ink(value: str) -> str:
+    """Return readable text ink for a token colour hint."""
+    return '#212529' if (value or '').strip().lower() in DARK_INK else '#fff'
+
+
+def seat_inks(model: RenderModel) -> dict[int, str]:
+    """Return the token text ink for every seat."""
+    return {seat.position: token_ink(seat.color) for seat in model.seats}

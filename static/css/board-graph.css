@@ -70,7 +70,7 @@
 }
 
 .board-graph-token text {
-  fill: #fff;
+  fill: var(--token-ink, #fff);
   font-size: 10px;
   font-weight: 700;
 }

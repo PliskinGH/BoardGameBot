@@ -19,10 +19,10 @@ BoardGameBot runs asynchronous, turn-based board games in a Discord channel and 
 - `GridSampleGame`, the 7×7 exploration sample with a web-only board, provided by the `grid-sample` plugin entry point.
 - `GraphSampleGame`, the graph-board sample with a web-only board, provided by the `graph-sample` plugin entry point.
 - A publishable `bgb-engine` workspace package with the game contract, primitives and reference plugins.
+- **Real-time push** over Channels is implemented; polling remains the fallback for disconnected browsers and Redis failures.
 
 ## What remains
 
-- **Real-time push** over Channels is implemented; polling remains the fallback for disconnected browsers and Redis failures.
 - **Optional web play**: POST endpoints for act, undo and rewind, with CSRF, the same visibility rules, and service-error mapping.
 
 ## Stack

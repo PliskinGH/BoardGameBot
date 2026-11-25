@@ -289,16 +289,17 @@ counter across seats.
 game chooses it: a player name, a faction, a team or another convention.
 
 `SeatView.color` is a board-rendering hint for that seat's edges and tokens; it
-is not displayed as text. Use a named host colour (`blue`, `beige`, `orange`,
-`green`, `red`, `teal`, `purple`) or a hex colour such as `#7b4bb7`. An empty or
-unknown value uses a colour based on the seat position. Custom colours need no
-host CSS change.
+is not displayed as text. Use a named host colour (`blue`, `beige`, `gold`, `gray`, `green`,
+`orange`, `purple`, `red`, `teal`) or a hex colour such as `#7b4bb7`. An empty
+or unknown value uses a colour based on the seat position. Custom colours need
+no host CSS change.
 
 ### Grid boards
 
 Use `GridView`, `CellView` and `GridEdgeView` for square, hex or polygon
 boards. Each cell has a column, row, kind, optional label and optional tokens.
-`columns` and `rows` are coordinate bounds; only supplied cells are drawn.
+`columns` and `rows` are coordinate bounds; only supplied cells are drawn. A
+cell label wraps onto a second line when it would cross the cell border.
 
 The host renders a plain square grid as an HTML table. If `hexes=True`, a cell
 has `points`, or the grid has edges, it renders an SVG board instead.
@@ -361,9 +362,11 @@ accept an optional label and owner seats. The engine does not render a graph;
 the host decides how the board is displayed. The current web display renders
 graph boards, while the Discord board shows status, seats and the action log.
 
-`TokenView` accepts optional `count` and `detail` fields. `count` is shown as a
-quantity suffix when it is greater than one, and `detail` is the plain text for
-the token in a readable cell detail.
+`TokenView` accepts optional `count`, `detail` and `color` fields. `count` is
+shown alongside the token when it is greater than one, and `detail` is the
+plain text for the token in a readable cell detail. `color` is a board-
+rendering hint using the same named host colours as `SeatView.color` or a hex
+colour; a token without a colour inherits its owner's colour.
 
 ## Determinism
 

@@ -28,7 +28,7 @@
         {% endif %}
         {% for token in node.tokens %}
         <g class="board-graph-token{% if token.owner is not None %} token-owner-{{ token.owner }}{% endif %}"
-           {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>
+           {% if token.color or token.ink %}style="{% if token.color %}--token-color: {{ token.color }}; {% endif %}{% if token.ink %}--token-ink: {{ token.ink }}{% endif %}"{% endif %}>
           <circle cx="{{ token.x }}" cy="{{ token.y }}" r="12">
             {% if token.label %}<title>{{ token.label }}</title>{% endif %}
           </circle>

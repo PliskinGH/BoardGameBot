@@ -17,7 +17,7 @@
     {% if cell.label %}<span class="board-label">{{ cell.label }}</span>{% endif %}
     {% for token in cell.tokens %}<span class="board-token"
           title="{{ token.detail|default:token.label }}"
-          {% if token.color %}style="--token-color: {{ token.color }}"{% endif %}>{{ token.label }}</span>{% if token.count > 1 %}<span class="board-token-count">x {{ token.count }}</span>{% endif %}{% endfor %}
+          {% if token.color or token.ink %}style="{% if token.color %}--token-color: {{ token.color }}; {% endif %}{% if token.ink %}--token-ink: {{ token.ink }}{% endif %}"{% endif %}>{{ token.label }}</span>{% if token.count > 1 %}<span class="board-token-count">×{{ token.count }}</span>{% endif %}{% endfor %}
   </div>
   {% endfor %}
   {% endfor %}

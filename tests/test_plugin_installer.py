@@ -8,7 +8,7 @@ from scripts import install_game_plugins as installer
 
 INDEX = """
 <html><body>
-  <a href="/simple/bgb-mycelium/">bgb-mycelium</a>
+  <a href="/simple/bgb-example/">bgb-example</a>
   <a href="bgb-other/">bgb-other</a>
   <a href="/simple/">simple</a>
 </body></html>
@@ -18,11 +18,11 @@ INDEX = """
 class PluginInstallerTests(SimpleTestCase):
     def test_package_names_are_read_and_sorted(self):
         self.assertEqual(installer.package_names(INDEX),
-                         ['bgb-mycelium', 'bgb-other'])
+                         ['bgb-example', 'bgb-other'])
 
     def test_a_prefix_filters_package_names(self):
-        self.assertEqual(installer.package_names(INDEX, 'bgb-mycelium'),
-                         ['bgb-mycelium'])
+        self.assertEqual(installer.package_names(INDEX, 'bgb-example'),
+                         ['bgb-example'])
 
     def test_an_empty_index_does_not_invoke_uv(self):
         with mock.patch.object(installer.subprocess, 'run') as run:
@@ -33,7 +33,7 @@ class PluginInstallerTests(SimpleTestCase):
     def test_install_uses_the_index_and_credentials(self):
         with mock.patch.object(installer.subprocess, 'run') as run:
             installer.install_plugins(
-                ['bgb-mycelium'],
+                ['bgb-example'],
                 index_url='https://packages.test/simple/',
                 username='user', password='secret')
 

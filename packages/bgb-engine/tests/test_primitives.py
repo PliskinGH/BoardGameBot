@@ -2,12 +2,14 @@
 
 import json
 from dataclasses import asdict
+from typing import Any
 from unittest import TestCase
 
 from bgb_engine.base import (CellView, GridEdgeView, GridView, PendingRef)
 from bgb_engine.primitives.counters import Counters
 from bgb_engine.primitives.graph import BoardGraph
 from bgb_engine.primitives.grid import BoardGrid
+from bgb_engine.primitives.handlers import EventDispatcher, HandlerRegistry
 from bgb_engine.primitives.pending import for_seat, is_legal
 from bgb_engine.primitives.phases import PhaseMachine
 from bgb_engine.primitives.projection import hand_view
@@ -186,6 +188,64 @@ class TurnTests(TestCase):
     def test_a_seat_outside_the_order_is_refused(self):
         with self.assertRaises(ValueError):
             TurnOrder((0, 1)).after(5)
+
+
+class HandlerTests(TestCase):
+    def test_handlers_register_and_lookup_by_name(self):
+        registry = HandlerRegistry[str]('test handler')
+        registry.register('one', 'first')
+        registry.register('two', 'second')
+
+        self.assertEqual(registry.get('one'), 'first')
+        self.assertEqual(registry.names(), ('one', 'two'))
+        self.assertIn('two', registry)
+
+    def test_a_decorator_registers_a_handler(self):
+        registry = HandlerRegistry[str]('test handler')
+
+        @registry.register('one')
+        def one() -> str:
+            return 'first'
+
+        self.assertEqual(registry.get('one'), one)
+
+    def test_duplicate_and_unknown_handlers_are_refused(self):
+        registry = HandlerRegistry[str]('test handler')
+        registry.register('one', 'first')
+
+        with self.assertRaises(ValueError):
+            registry.register('one', 'second')
+        with self.assertRaises(KeyError):
+            registry.get('missing')
+
+    def test_events_return_handlers_in_registration_order(self):
+        registry = HandlerRegistry[str]('test handler')
+        registry.register('one', 'first', events=('combat',))
+        registry.register('two', 'second', events=('combat', 'path'))
+        registry.register('three', 'third', events=('path',))
+
+        self.assertEqual(registry.for_event('combat'), ('first', 'second'))
+        self.assertEqual(registry.for_event('path'), ('second', 'third'))
+        self.assertEqual(registry.for_event('missing'), ())
+
+    def test_the_dispatcher_calls_each_event_handler(self):
+        registry = HandlerRegistry[Any]('test handler')
+
+        class Handler:
+            def __init__(self, amount: int) -> None:
+                self.amount = amount
+
+            def handle(self, value: int) -> int:
+                return value + self.amount
+
+        registry.register('one', Handler(1), events=('combat',))
+        registry.register('two', Handler(2), events=('combat',))
+        dispatcher = EventDispatcher(registry)
+
+        self.assertEqual(dispatcher.handlers('combat'),
+                         (registry.get('one'), registry.get('two')))
+        self.assertEqual(dispatcher.dispatch('combat', 'handle', 10), (11, 12))
+        self.assertEqual(dispatcher.dispatch('missing', 'handle', 10), ())
 
 
 class PendingTests(TestCase):

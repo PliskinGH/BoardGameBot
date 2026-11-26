@@ -11,6 +11,7 @@ It has no Django, Discord or web dependency.
 - Public, hidden and per-seat private state.
 - Deterministic seeded replay.
 - Cards, zones, counters and turn order.
+- Named handler registries and event dispatch for game-specific abilities.
 - Grid boards, including hex and polygon cells with edge paths.
 - Graph boards.
 - Installable game plugins.
@@ -46,6 +47,27 @@ They are also installed as plugins for BoardGameBot through the
 
 The rules for the reference games are in the main project documentation. A
 complete authoring guide is in the repository at `docs/writing-a-game.md`.
+
+## Handler registries
+
+`HandlerRegistry` and `EventDispatcher` are optional building blocks for games
+with named abilities or reactions:
+
+```python
+from bgb_engine import EventDispatcher, HandlerRegistry
+
+actions = HandlerRegistry('action')
+actions.register('build', build_handler)
+actions.register('trade', trade_handler)
+
+reactions = HandlerRegistry('reaction')
+reactions.register('counter', counter_handler, events=('attack',))
+EventDispatcher(reactions).dispatch('attack', 'handle', game, context)
+```
+
+The engine does not define what a handler looks like; a game supplies its own
+handler protocol and keeps the rule-specific behavior in the game package.
+
 
 ## Write a game
 

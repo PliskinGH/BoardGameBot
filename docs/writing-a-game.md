@@ -108,6 +108,43 @@ the source of truth for what a front end shows.
 
 The host calls these methods; a definition never reads the database.
 
+## Optional handler registries
+
+A game with many named abilities can keep the dispatch names in its data and
+register the matching Python handlers:
+
+```python
+from bgb_engine import EventDispatcher, HandlerRegistry
+
+ACTIONS = HandlerRegistry('action')
+REACTIONS = HandlerRegistry('reaction')
+
+
+@ACTIONS.register('build')
+class Build:
+    def options(self, game, ctx, seat, data):
+        ...
+
+    def apply(self, game, ctx, action, data):
+        ...
+
+
+@REACTIONS.register('counter', events=('attack',))
+class Counter:
+    def handle(self, event, game, *args, **kwargs):
+        ...
+
+
+dispatcher = EventDispatcher(REACTIONS)
+dispatcher.dispatch('attack', 'handle', game, context)
+```
+
+`HandlerRegistry` rejects duplicate names and raises a clear `KeyError` for an
+unknown handler. `EventDispatcher` calls a named method on every handler
+registered for an event, in registration order. The game still owns the handler
+protocol and all rule-specific behavior.
+
+
 ## State and visibility
 
 A match has three kinds of state:

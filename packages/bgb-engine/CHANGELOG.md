@@ -2,9 +2,12 @@
 
 ## 0.2.0
 
-- Grid views now accept polygon cell outlines and edges.
-- Hex grids can be rendered from their cell coordinates without supplying points.
-- Grid edges carry any number of path owners, not just two.
+- Polygon grid rendering, including arbitrary cell and edge points, explicit sides, labels and kinds.
+- Hex-grid rendering from cell coordinates without explicit edge points.
+- Grid edges with any number of path owners.
+- `GridView`-owned edges and configurable hex orientation.
+- `SeatView` display colours and `TokenView` counts, details and display colours.
+- Named, event-aware `HandlerRegistry` and `EventDispatcher` primitives.
 
 ## 0.1.0
 

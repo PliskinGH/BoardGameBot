@@ -15,7 +15,8 @@ class PublicApiTests(TestCase):
         for name in ('GameDefinition', 'Context', 'Action', 'RenderModel',
                      'GraphView', 'GridEdgeView', 'GridView', 'PendingSpec',
                      'Transition', 'BoardGraph', 'BoardGrid', 'Counters',
-                     'PhaseMachine', 'TurnOrder'):
+                     'EventDispatcher', 'HandlerRegistry', 'PhaseMachine',
+                     'TurnOrder'):
             self.assertTrue(hasattr(bgb_engine, name), name)
 
     def test_importing_the_engine_does_not_import_django(self):

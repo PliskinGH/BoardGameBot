@@ -103,6 +103,7 @@ The test runner builds and drops a test database from the migration files. `test
 
 - A game implements `bgb_engine.base.GameDefinition` and returns a `Transition` from `apply`. Primitives live in `bgb_engine.primitives`: phases, zones and cards, graph, grid, counters, turn order, pending lookups, seeded randomness and projection.
 - `tests/games/test_contract.py` runs every registered game through setup reproducibility, JSON shapes, legal actions, visibility and deterministic replay.
+- `bgb_engine.primitives.handlers` provides optional named handler registries and event dispatch for game-specific abilities; the handler protocol and rule behavior stay in the game package.
 - A match stores the rules version it was created with; actions refuse to run under other rules, and `upgrade_match` rebuilds a match before start or asks an `UpgradableRules` definition to migrate it in flight.
 - Games are installed as entry points in the `boardgamebot.games` group. `games.plugins` validates instances, classes and zero-argument factories; `GamesConfig.ready()` registers them. A broken or duplicate entry point is logged and skipped, and `failed_plugins()` lists it; a match whose definition is missing keeps its slug on the home page and renders an unavailable page. There is no static built-in game list.
 - The public game-author guide is `docs/writing-a-game.md`; keep it aligned with the engine contract and sample games.

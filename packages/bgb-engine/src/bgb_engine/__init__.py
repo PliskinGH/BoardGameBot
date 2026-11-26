@@ -9,6 +9,7 @@ from .base import (Action, ActionOption, CardView, CellView, Context,
 from .primitives.counters import Counters
 from .primitives.graph import BoardGraph
 from .primitives.grid import BoardGrid
+from .primitives.handlers import EventDispatcher, HandlerRegistry
 from .primitives.pending import for_seat, is_legal
 from .primitives.phases import PhaseMachine
 from .primitives.projection import hand_view
@@ -29,12 +30,14 @@ __all__ = [
     'Context',
     'CounterView',
     'Counters',
+    'EventDispatcher',
     'GameDefinition',
     'GraphEdgeView',
     'GraphNodeView',
     'GraphView',
     'GridEdgeView',
     'GridView',
+    'HandlerRegistry',
     'IllegalAction',
     'LogEntry',
     'LogEntryView',

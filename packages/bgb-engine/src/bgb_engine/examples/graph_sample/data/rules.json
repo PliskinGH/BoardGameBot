@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "players": {"min": 2, "max": 4},
+  "phases": ["play", "finished"],
+  "initial_phase": "play",
+  "config": {
+    "finish": "finish",
+    "start": "start",
+    "mid": "mid",
+    "outer_radius": 2.0,
+    "mid_radius": 1.1
+  }
+}

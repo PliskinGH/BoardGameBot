@@ -2,6 +2,9 @@
 
 ## 0.2.0
 
+- Abstract base game: `AbstractGame`, the `RulesPack` manifest loader, `DeckManager`, `FlowController`, `PromptManager`, `ReactionEngine`, `ViewBuilder` and the handler protocols.
+- `RulesPack` manifests carry a free-form `config` block and can convert cards on load; the reference games load their data through a manifest.
+- Card, Grid and Graph reference games now build on the framework.
 - Polygon grid rendering, including arbitrary cell and edge points, explicit sides, labels and kinds.
 - Hex-grid rendering from cell coordinates without explicit edge points.
 - Grid edges with any number of path owners.

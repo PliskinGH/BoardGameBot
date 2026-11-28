@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "players": {"min": 2, "max": 4},
+  "phases": ["move", "finished"],
+  "initial_phase": "move",
+  "config": {
+    "columns": 7,
+    "rows": 7,
+    "caches": 6,
+    "min_caches": 0,
+    "round_limit": 14,
+    "cache_supply": 2,
+    "objective_bonus": 3,
+    "min_rounds": 1,
+    "max_rounds": 50
+  }
+}

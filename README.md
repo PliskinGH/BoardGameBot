@@ -12,7 +12,7 @@ A Discord bot for asynchronous, turn-based board games, with a web page that sho
 
 ## Engine package
 
-The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine). Game authors can follow the [Writing a Game guide](docs/writing-a-game.md).
+The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine). It includes an abstract base game (`AbstractGame`) so a game can supply a JSON data pack and handler functions instead of implementing the whole contract. Game authors can follow the [Writing a Game guide](docs/writing-a-game.md).
 
 ## Discord commands
 

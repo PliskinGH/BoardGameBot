@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "players": {"min": 2, "max": 4},
+  "phases": ["play", "finished"],
+  "initial_phase": "play",
+  "config": {
+    "values": [0, 1, 2, 3, 4, 5],
+    "starting_cards": 3,
+    "deck_rounds": 2,
+    "starting_cards_min": 1,
+    "starting_cards_max": 5,
+    "deck_rounds_min": 1,
+    "deck_rounds_max": 5
+  }
+}

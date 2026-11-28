@@ -39,7 +39,9 @@ Do not import Django, Discord or the host application from `my_game`.
 
 ## The contract
 
-Implement `bgb_engine.GameDefinition`:
+Satisfy the `bgb_engine.GameDefinition` protocol. It is a structural protocol:
+a plain class with these attributes and methods is enough, and no base class is
+required.
 
 ```python
 from typing import Any
@@ -426,13 +428,16 @@ Iterate over ordered data where order affects state.
 `version` identifies the rules used to create a match. A match refuses actions
 under different installed rules.
 
-If a game can migrate an in-progress match, implement `UpgradableRules`:
+If a game can migrate an in-progress match, give the same class an `upgrade`
+method. `UpgradableRules` is also a structural protocol: the host detects the
+method with `isinstance(definition, UpgradableRules)`, so there is no separate
+base class to inherit.
 
 ```python
-from bgb_engine import Setup, UpgradableRules
+from bgb_engine import Setup
 
-
-class MyGame(UpgradableRules):
+class MyGame(AbstractGame):  # or a plain GameDefinition implementation
+    ...
     def upgrade(self, from_version, state, hidden, private, seats, options,
                 seed) -> Setup | None:
         ...
@@ -490,6 +495,79 @@ Also test:
 - scores and summary for the final state.
 
 Run the package tests with `python -m unittest` or your configured test runner.
+
+## Abstract base game
+
+Most games repeat the same loops: dealing and drawing cards, rotating seats and
+phases, opening pending choices, scanning hands for reactions and assembling the
+view. `AbstractGame` owns those loops so a game only supplies data and the
+rules that are genuinely its own. It is abstract: `build_setup` is required, and
+the other hooks have defaults.
+
+Subclass `AbstractGame`, declare the class attributes (`slug`, `name`,
+`version`, `min_players`, `max_players`, `capabilities`, `phases`,
+`initial_phase_name`) and override the hooks you need:
+
+| Hook | Replaces |
+| --- | --- |
+| `build_setup` | `setup` |
+| `active_actions` / `apply_active` | the active-seat branch of `legal_actions` / `apply` |
+| `card_actions_available` | when hand cards may be played |
+| `zones` / `board_view` / `seat_counters` / `status` | `view` |
+| `is_over` / `scores` / `summary` | the end and scoring methods |
+
+Register handler functions for card actions, reactions and prompts, then either
+pass a `RulesPack` (a `data/` directory with a `rules.json` manifest naming the
+card, ability, reaction and board files) or configure the game inline:
+
+```python
+from bgb_engine import ActionHandler, AbstractGame, HandlerRegistry
+
+ACTIONS: HandlerRegistry[ActionHandler] = HandlerRegistry('action')
+ACTIONS.register('build', BuildHandler())
+
+class MyGame(AbstractGame):
+    slug = 'my-game'
+    name = 'My Game'
+    action_handlers = ACTIONS
+    phases = ('play', 'finished')
+    initial_phase_name = 'play'
+
+    def build_setup(self, options, seats, seed):
+        ...
+```
+
+The framework services are `DeckManager`, `FlowController`, `PromptManager`,
+`ReactionEngine` and `ViewBuilder`. The card, grid and graph reference games are
+the worked examples; a private game can keep its own rules in Python while the
+framework owns the plumbing.
+
+### Data packs
+
+`RulesPack` is the default loader. A game puts its static data in a `data/`
+directory with a `rules.json` manifest and loads it in `__init__`:
+
+```python
+from pathlib import Path
+from bgb_engine import AbstractGame, RulesPack
+
+DATA = Path(__file__).with_name('data')
+
+class MyGame(AbstractGame):
+    def __init__(self, pack: RulesPack | None = None) -> None:
+        super().__init__(pack or RulesPack.load(DATA))
+        config = self.require_pack().config
+        ...
+```
+
+The manifest declares `schema_version`, `players`, `phases`, `initial_phase`,
+`decks` (file/key/private/limit), `abilities` (action/reaction files), `board`
+(file pattern), `scoring` and a free-form `config`. `RulesPack` exposes
+`cards(deck, convert=...)`, `ability_defs(kind)`, `board_file(players)`, `read`
+and `config`.
+
+A game that needs its own loaders can ignore the pack and read files directly;
+`build_setup` is always yours to override.
 
 ## Reference games
 

@@ -5,11 +5,11 @@ BoardGameBot runs asynchronous, turn-based board games in a Discord channel and 
 ## Documentation and content rules
 
 - The README is for users and hosts. Developer-only material belongs in this guide or a future `CONTRIBUTING.md`.
-- Only the sample games may be named in this repository. Do not add rulebooks, copied card text, card art, board art, scans or official branding from another game.
+- Only the sample games may be named in this repository. The host and engine stay agnostic of games and IP: do not add rulebooks, copied card text, card art, board art, scans or official branding from another game, and a private plugin's name, rules or branding must not appear here.
 
 ## What exists
 
-- A generic game engine with a contract every registered game satisfies: setup, legal actions, transitions, rendering, scoring and upgrades.
+- A generic game engine with a contract every registered game satisfies: setup, legal actions, transitions, rendering, scoring and upgrades, plus an opt-in data-driven base that owns the generic loops.
 - Match persistence: seats, an append-only action log, per-action snapshots, pending choices, undo and rewind, and per-seat private state.
 - Discord commands for opening, seating, starting and playing a match; persistent board buttons for join, leave, start, close, turns, undo and private information; a live board message edited in place and replaced when a new player needs to act; a recap at the end; a transactional outbox with retries.
 - A web display with Discord login: the player's matches and managed servers, a server settings page for the default channel, ping role and thread toggle, a live match page with match names and final standings, and a public display mode for servers that opt in.
@@ -18,7 +18,8 @@ BoardGameBot runs asynchronous, turn-based board games in a Discord channel and 
 - `CardSampleGame`, the original numbered-card sample, provided by the `card-sample` plugin entry point.
 - `GridSampleGame`, the 7×7 exploration sample with a web-only board, provided by the `grid-sample` plugin entry point.
 - `GraphSampleGame`, the graph-board sample with a web-only board, provided by the `graph-sample` plugin entry point.
-- A publishable `bgb-engine` workspace package with the game contract, primitives and reference plugins.
+- A publishable `bgb-engine` workspace package with the game contract, primitives, the data-driven framework and reference plugins.
+- Data-driven games: `AbstractGame` owns the generic loops (deck/hand, hand limits, turn/phase flow, prompts, reactions, view assembly); a `RulesPack` manifest (`data/rules.json`) supplies phases, decks, abilities, board and config. A game may override any hook or load its data itself.
 - **Real-time push** over Channels is implemented; polling remains the fallback for disconnected browsers and Redis failures.
 
 ## What remains
@@ -70,7 +71,7 @@ The test runner builds and drops a test database from the migration files. `test
 | `games` | models, services, registry, plugin discovery, `prune_snapshots` |
 | `board` | read-only display: queries, renderers, views, templates |
 | `discordbot` | bot, cogs, panels/views, embeds, outbox worker, `runbot` |
-| `packages/bgb-engine` | publishable `bgb_engine` contract, primitives and reference plugins |
+| `packages/bgb-engine` | publishable `bgb_engine` contract, primitives, data-driven framework and reference plugins |
 | `tests` | host integration, services, board, core, discordbot, factories, support |
 
 ## Architecture
@@ -101,16 +102,18 @@ The test runner builds and drops a test database from the migration files. `test
 
 ## Games and engine
 
-- A game implements `bgb_engine.base.GameDefinition` and returns a `Transition` from `apply`. Primitives live in `bgb_engine.primitives`: phases, zones and cards, graph, grid, counters, turn order, pending lookups, seeded randomness and projection.
+- A game satisfies the `bgb_engine.base.GameDefinition` protocol and returns a `Transition` from `apply`. Most games subclass `bgb_engine.framework.AbstractGame`, which implements the contract and owns the generic loops; a game supplies a `RulesPack` (or inline config) and overrides hooks such as `build_setup`, `active_actions`, `apply_active`, `board_view`, `is_over` and `scores` (`build_setup` is abstract; the other hooks have defaults). Primitives live in `bgb_engine.primitives`: phases, zones and cards, graph, grid, counters, turn order, pending lookups, seeded randomness and projection.
 - `tests/games/test_contract.py` runs every registered game through setup reproducibility, JSON shapes, legal actions, visibility and deterministic replay.
 - `bgb_engine.primitives.handlers` provides optional named handler registries and event dispatch for game-specific abilities; the handler protocol and rule behavior stay in the game package.
+- `RulesPack.load(data_dir)` reads `rules.json` (schema 1) with `players`, `phases`, `initial_phase`, `decks` (file/key/private/limit), `abilities`, `board`, `scoring` and `config`. `DeckManager` handles seeded draw/reshuffle/discard and hand limits, `FlowController` phases/rotation/outbox, `PromptManager`/`ReactionEngine` prompts and reactions, and `ViewBuilder` seat/counter/pending views. The hand limit is opt-in: games call `over_hand_limit`/`discard_pending` at their own timing.
+- `AbstractGame` calls `load_data()` during `__init__` so a game can build registries or typed objects from its pack, and `require_pack()` returns it. `RulesPack` exposes `cards(deck, convert=...)`, `ability_defs(kind)`, `deck_spec(name)`, `board_file(players)`, `read(name)` and `config`; `DeckManager.take()` pops a card without adding it to a hand. JSON keys are declared as `_KEY` constants in the game module; values live only in JSON.
 - A match stores the rules version it was created with; actions refuse to run under other rules, and `upgrade_match` rebuilds a match before start or asks an `UpgradableRules` definition to migrate it in flight.
 - Games are installed as entry points in the `boardgamebot.games` group. `games.plugins` validates instances, classes and zero-argument factories; `GamesConfig.ready()` registers them. A broken or duplicate entry point is logged and skipped, and `failed_plugins()` lists it; a match whose definition is missing keeps its slug on the home page and renders an unavailable page. There is no static built-in game list.
 - The public game-author guide is `docs/writing-a-game.md`; keep it aligned with the engine contract and sample games.
 - A non-active seat may act only while it has an open pending choice. Its definition returns those actions from `legal_actions`; while a choice is open, only its seat is needed, and otherwise the active seat is needed.
-- `bgb_engine.examples.card_sample` is `CardSampleGame`: hands, a hidden deck, counters, phases, a pending choice and a reveal/undo path.
-- `bgb_engine.examples.grid_sample` is `GridSampleGame`: a 7×7 board, secret caches, unmarked objective starts, and the grid renderer it feeds on the web.
-- `bgb_engine.examples.graph_sample` is `GraphSampleGame`: graph nodes, paths, tokens, a finish condition and the graph renderer it feeds on the web.
+- `bgb_engine.examples.card_sample` is `CardSampleGame`: hands, a hidden deck, counters, phases, a pending choice and a reveal/undo path, with its deck and limits in `data/rules.json`.
+- `bgb_engine.examples.grid_sample` is `GridSampleGame`: a 7×7 board, secret caches, unmarked objective starts, the grid renderer it feeds on the web, and its board config in `data/rules.json`.
+- `bgb_engine.examples.graph_sample` is `GraphSampleGame`: graph nodes, paths, tokens, a finish condition, the graph renderer it feeds on the web, and its layout config in `data/rules.json`.
 - Graph boards are web-only; `board/renderers/graph.py` normalizes coordinates and shapes SVG output.
 - The engine package is published separately as `bgb-engine`; `bgb_engine` must not import Django, Discord or the host application.
 

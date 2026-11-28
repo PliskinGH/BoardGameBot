@@ -566,6 +566,10 @@ The manifest declares `schema_version`, `players`, `phases`, `initial_phase`,
 `cards(deck, convert=...)`, `ability_defs(kind)`, `board_file(players)`, `read`
 and `config`.
 
+Declare functional strings as constants (`_KEY` for keys, `_ID` for action ids,
+`_KIND` for phases/zones/effects, `_LABEL` for display labels); values live only
+in JSON.
+
 A game that needs its own loaders can ignore the pack and read files directly;
 `build_setup` is always yours to override.
 

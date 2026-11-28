@@ -14,6 +14,7 @@ from ... import (Action, ActionOption, CardView, Context, HandlerRegistry,
                  PendingView, RenderModel, SeatRef, SeatView, Setup,
                  Transition, ZoneView)
 from ...framework import AbstractGame, DeckManager, PromptHandler, RulesPack
+from ...framework.constants import MATCH_OVER_OUTBOX
 from ...primitives.counters import Counters
 from ...primitives.pending import for_seat
 from ...primitives.projection import hand_view
@@ -21,7 +22,24 @@ from ...primitives.zones import Card, find, shuffled
 
 VERSION = 1
 SWAP = 0
-COINS = 'coins'
+HAND_KEY = 'hand'
+DISCARD_KEY = 'discard'
+DECK_KEY = 'deck'
+DECK_COUNT_KEY = 'deck_count'
+COUNTERS_KEY = 'counters'
+OVER_KEY = 'over'
+COINS_KEY = 'coins'
+HAND_ZONE = 'hand'
+DISCARD_ZONE = 'discard'
+DECK_ZONE = 'deck'
+SWAP_TARGET_PENDING = 'swap_target'
+PASS_ACTION = 'pass'
+PLAY_CARD_ACTION = 'play_card'
+RESOLVE_CHOICE_ACTION = 'resolve_choice'
+CARD_PARAM = 'card'
+TARGET_PARAM = 'target'
+CARD_KIND = 'card'
+SEAT_KIND = 'seat'
 VALUES_KEY = 'values'
 STARTING_CARDS_KEY = 'starting_cards'
 DECK_ROUNDS_KEY = 'deck_rounds'
@@ -38,8 +56,8 @@ class SwapTargetPrompt:
     def options(self, game: Any, ctx: Context, seat: int,
                 prompt: Any) -> tuple[ActionOption, ...]:
         return (ActionOption(
-            id='resolve_choice', label=prompt.label,
-            params=(Param('target', 'Target', kind='seat',
+            id=RESOLVE_CHOICE_ACTION, label=prompt.label,
+            params=(Param(TARGET_PARAM, 'Target', kind=SEAT_KIND,
                           options=prompt.options),)),)
 
     def apply(self, game: Any, ctx: Context, action: Action, prompt: Any,
@@ -50,7 +68,7 @@ class SwapTargetPrompt:
 
 
 PROMPT_HANDLERS: HandlerRegistry[PromptHandler] = HandlerRegistry('prompt')
-PROMPT_HANDLERS.register('swap_target', SwapTargetPrompt())
+PROMPT_HANDLERS.register(SWAP_TARGET_PENDING, SwapTargetPrompt())
 
 
 class CardSampleGame(AbstractGame):
@@ -76,13 +94,13 @@ class CardSampleGame(AbstractGame):
     def validate_setup(self, options: dict[str, Any],
                        seats: tuple[SeatRef, ...]) -> None:
         super().validate_setup(options, seats)
-        count = options.get('starting_cards', self.starting_cards)
+        count = options.get(STARTING_CARDS_KEY, self.starting_cards)
         if not isinstance(count, int) or not (
                 self.starting_cards_min <= count <= self.starting_cards_max):
             raise ValueError(
                 f'starting_cards must be an integer from '
                 f'{self.starting_cards_min} to {self.starting_cards_max}.')
-        rounds = options.get('deck_rounds', self.deck_rounds)
+        rounds = options.get(DECK_ROUNDS_KEY, self.deck_rounds)
         if not isinstance(rounds, int) or not (
                 self.deck_rounds_min <= rounds <= self.deck_rounds_max):
             raise ValueError(
@@ -91,20 +109,20 @@ class CardSampleGame(AbstractGame):
 
     def build_setup(self, options: dict[str, Any],
                     seats: tuple[SeatRef, ...], seed: int) -> Setup:
-        count = options.get('starting_cards', self.starting_cards)
-        rounds = options.get('deck_rounds', self.deck_rounds)
+        count = options.get(STARTING_CARDS_KEY, self.starting_cards)
+        rounds = options.get(DECK_ROUNDS_KEY, self.deck_rounds)
         deck = shuffled(self.deck(len(seats), rounds), seed=seed, salt='deal')
         private = {}
         for seat in seats:
             hand, deck = deck[:count], deck[count:]
             private[seat.position] = {
-                'hand': [card.to_dict() for card in hand]}
+                HAND_KEY: [card.to_dict() for card in hand]}
         state = {
-            'counters': {COINS: [0] * len(seats)},
-            'discard': [],
-            'deck_count': len(deck),
+            COUNTERS_KEY: {COINS_KEY: [0] * len(seats)},
+            DISCARD_KEY: [],
+            DECK_COUNT_KEY: len(deck),
         }
-        hidden = {'deck': [card.to_dict() for card in deck]}
+        hidden = {DECK_KEY: [card.to_dict() for card in deck]}
         return Setup(state=state, hidden=hidden, private=private)
 
     def deck(self, player_count: int,
@@ -122,10 +140,10 @@ class CardSampleGame(AbstractGame):
                        actor: int) -> tuple[ActionOption, ...]:
         hand = self._hand(ctx, actor)
         if not hand:
-            return (ActionOption(id='pass', label='Pass'),)
+            return (ActionOption(id=PASS_ACTION, label='Pass'),)
         return (ActionOption(
-            id='play_card', label='Play a card',
-            params=(Param('card', 'Card', kind='card',
+            id=PLAY_CARD_ACTION, label='Play a card',
+            params=(Param(CARD_PARAM, 'Card', kind=CARD_KIND,
                           options=tuple(card['id'] for card in hand)),)),)
 
     def apply_active(self, ctx: Context, action: Action) -> Transition:
@@ -136,32 +154,32 @@ class CardSampleGame(AbstractGame):
         hidden = copy.deepcopy(ctx.hidden)
         private = {position: copy.deepcopy(values)
                    for position, values in ctx.private.items()}
-        if action.id == 'play_card':
+        if action.id == PLAY_CARD_ACTION:
             return self._play(ctx, action, state, hidden, private)
-        if action.id == 'resolve_choice':
+        if action.id == RESOLVE_CHOICE_ACTION:
             return self._resolve(ctx, action, state, hidden, private)
         return self._pass(ctx, action, state, hidden, private)
 
     def view(self, ctx: Context, position: int | None) -> RenderModel:
         state = ctx.state
-        counters = Counters.from_dict(state.get('counters', {}))
+        counters = Counters.from_dict(state.get(COUNTERS_KEY, {}))
         zones = []
         if position is not None:
             cards = [Card.from_dict(entry)
                      for entry in self._hand(ctx, position)]
             visible, hidden_count = hand_view(cards, owned=True)
             zones.append(ZoneView(
-                kind='hand', label='Your hand',
+                kind=HAND_ZONE, label='Your hand',
                 cards=tuple(CardView(id=card.id, label=card.label,
                                      value=card.value) for card in visible),
                 hidden_count=hidden_count, private=True))
         zones.append(ZoneView(
-            kind='discard', label='Discard',
+            kind=DISCARD_ZONE, label='Discard',
             cards=tuple(CardView(id=card['id'], label=card['label'],
                                  value=card['value'])
-                        for card in state.get('discard', []))))
-        zones.append(ZoneView(kind='deck', label='Deck',
-                              hidden_count=state.get('deck_count', 0)))
+                        for card in state.get(DISCARD_KEY, []))))
+        zones.append(ZoneView(kind=DECK_ZONE, label='Deck',
+                              hidden_count=state.get(DECK_COUNT_KEY, 0)))
 
         seats = []
         for seat in ctx.seats:
@@ -173,7 +191,7 @@ class CardSampleGame(AbstractGame):
                 position=seat.position,
                 label=self._name(ctx, seat.position),
                 is_active=seat.position == ctx.active,
-                counters={COINS: counters.get(COINS, seat.position)},
+                counters={COINS_KEY: counters.get(COINS_KEY, seat.position)},
                 hidden_cards=hidden_count or 0))
 
         choice = for_seat(ctx.pending, position) if position is not None else None
@@ -193,33 +211,33 @@ class CardSampleGame(AbstractGame):
     def is_over(self, ctx: Context) -> bool:
         if ctx.pending:
             return False
-        if ctx.state.get('over'):
+        if ctx.state.get(OVER_KEY):
             return True
-        return (ctx.state.get('deck_count', 0) == 0
-                and all(not values.get('hand')
+        return (ctx.state.get(DECK_COUNT_KEY, 0) == 0
+                and all(not values.get(HAND_KEY)
                         for values in ctx.private.values()))
 
     def scores(self, ctx: Context) -> list[dict[str, Any]]:
-        counters = Counters.from_dict(ctx.state.get('counters', {}))
+        counters = Counters.from_dict(ctx.state.get(COUNTERS_KEY, {}))
         rows = [{'position': seat.position,
                  'name': self._name(ctx, seat.position),
-                 'coins': counters.get(COINS, seat.position)}
+                 'coins': counters.get(COINS_KEY, seat.position)}
                 for seat in ctx.seats]
         return sorted(rows, key=lambda row: row['coins'], reverse=True)
 
     def _play(self, ctx: Context, action: Action, state: dict[str, Any],
               hidden: dict[str, Any],
               private: dict[int, dict[str, Any]]) -> Transition:
-        card_id = action.params.get('card')
+        card_id = action.params.get(CARD_PARAM)
         if not isinstance(card_id, str):
             raise IllegalAction('Pick one of your cards.')
-        hand = private[action.actor]['hand']
+        hand = private[action.actor][HAND_KEY]
         card = find([Card.from_dict(entry) for entry in hand], card_id)
         if card is None:
             raise IllegalAction('That card is not in your hand.')
         hand = [entry for entry in hand if entry['id'] != card_id]
-        private[action.actor]['hand'] = hand
-        state['discard'].append(card.to_dict())
+        private[action.actor][HAND_KEY] = hand
+        state[DISCARD_KEY].append(card.to_dict())
         log = [LogEntry(f'{self._name(ctx, action.actor)} played '
                         f'{card.label}.')]
 
@@ -228,15 +246,15 @@ class CardSampleGame(AbstractGame):
                             if seat.position != action.actor)
             return Transition(
                 state=state, hidden=hidden,
-                private={action.actor: {'hand': hand}},
+                private={action.actor: {HAND_KEY: hand}},
                 pending=(PendingSpec(
-                    seat=action.actor, kind='swap_target',
+                    seat=action.actor, kind=SWAP_TARGET_PENDING,
                     label='Swap counters with which seat?',
                     options=targets),),
                 log=tuple(log), active=action.actor)
-        counters = Counters.from_dict(state['counters'])
-        state['counters'] = counters.with_add(
-            COINS, action.actor, card.value).as_dict()
+        counters = Counters.from_dict(state[COUNTERS_KEY])
+        state[COUNTERS_KEY] = counters.with_add(
+            COINS_KEY, action.actor, card.value).as_dict()
         return self._end_turn(ctx, state, hidden, private, action.actor, log)
 
     def _resolve(self, ctx: Context, action: Action, state: dict[str, Any],
@@ -245,14 +263,14 @@ class CardSampleGame(AbstractGame):
         choice = for_seat(ctx.pending, action.actor)
         if choice is None:
             raise IllegalAction('You have no choice to resolve.')
-        target = action.params.get('target')
+        target = action.params.get(TARGET_PARAM)
         if not isinstance(target, int):
             raise IllegalAction('Pick one of the offered seats.')
         if target not in choice.options:
             raise IllegalAction('That target is not offered.')
-        counters = Counters.from_dict(state['counters'])
-        state['counters'] = counters.with_swap(
-            COINS, action.actor, target).as_dict()
+        counters = Counters.from_dict(state[COUNTERS_KEY])
+        state[COUNTERS_KEY] = counters.with_swap(
+            COINS_KEY, action.actor, target).as_dict()
         log = [LogEntry(f'{self._name(ctx, action.actor)} swapped counters '
                         f'with {self._name(ctx, target)}.')]
         close = PendingSpec(seat=action.actor, kind=choice.kind, close=True)
@@ -271,19 +289,19 @@ class CardSampleGame(AbstractGame):
                   actor: int, log: list[LogEntry], *, draw: bool = True,
                   pending: tuple[PendingSpec, ...] = ()) -> Transition:
         if draw:
-            DeckManager(hidden, state, private, 'deck', 'discard',
+            DeckManager(hidden, state, private, DECK_KEY, DISCARD_KEY,
                         seed=ctx.seed, salt='deal',
-                        count_key='deck_count').draw(actor, reshuffle=False)
-        patch = {actor: {'hand': private[actor]['hand']}}
+                        count_key=DECK_COUNT_KEY).draw(actor, reshuffle=False)
+        patch = {actor: {HAND_KEY: private[actor][HAND_KEY]}}
 
-        over = (state['deck_count'] == 0
-                and all(not values.get('hand')
+        over = (state[DECK_COUNT_KEY] == 0
+                and all(not values.get(HAND_KEY)
                         for values in private.values()))
         if over:
             return Transition(
                 state=state, hidden=hidden, private=patch, pending=pending,
                 log=tuple(log), outbox=(OutboxItem(
-                    kind='match_over',
+                    kind=MATCH_OVER_OUTBOX,
                     payload={'scores': self._scores_from_state(ctx, state)}),),
                 active=None, phase=self.flow.phases.last, over=True)
         return Transition(state=state, hidden=hidden, private=patch,
@@ -293,10 +311,10 @@ class CardSampleGame(AbstractGame):
 
     def _scores_from_state(self, ctx: Context,
                            state: dict[str, Any]) -> list[dict[str, Any]]:
-        counters = Counters.from_dict(state.get('counters', {}))
+        counters = Counters.from_dict(state.get(COUNTERS_KEY, {}))
         return [{'position': seat.position,
                  'name': self._name(ctx, seat.position),
-                 'coins': counters.get(COINS, seat.position)}
+                 'coins': counters.get(COINS_KEY, seat.position)}
                 for seat in ctx.seats]
 
     def _status(self, ctx: Context) -> str:

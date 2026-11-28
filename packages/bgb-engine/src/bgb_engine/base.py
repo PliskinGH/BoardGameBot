@@ -149,6 +149,7 @@ class CardView:
     id: str
     label: str = ''
     value: int = 0
+    detail: str = ''
 
 
 @dataclass(frozen=True)

@@ -10,3 +10,46 @@
 .match-state .list-group-flush > .list-group-item {
   background: transparent;
 }
+
+.match-state .zone-card {
+  position: relative;
+  display: inline-block;
+}
+
+.match-state .zone-card-label {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.match-state .zone-card-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + .35rem);
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: .5rem .75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .5rem;
+  background: var(--bs-body-bg);
+  box-shadow: 0 .25rem .75rem rgb(0 0 0 / 15%);
+  color: var(--bs-body-color);
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+.match-state .zone-card-tooltip::first-line {
+  font-weight: 600;
+}
+
+.match-state .zone-card:hover .zone-card-tooltip,
+.match-state .zone-card:focus-within .zone-card-tooltip {
+  display: block;
+}

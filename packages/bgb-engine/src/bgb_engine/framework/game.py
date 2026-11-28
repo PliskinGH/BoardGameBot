@@ -11,6 +11,11 @@ from ..base import (Action, ActionOption, Context, GraphView, GridView,
                     Transition, ZoneView)
 from ..primitives.handlers import HandlerRegistry
 from ..primitives.phases import PhaseMachine
+from .constants import (ACTION_PHASE, ACTIVE_KEY, ACTIONS_KEY,
+                        CARD_ACTION_PREFIX, DISCARD_PENDING, FINISHED_PHASE,
+                        HANDLER_KEY, HAND_KEY, ID_KEY, KIND_KEY, LABEL_KEY,
+                        NAME_KEY, OVER_KEY, PHASE_KEY, PLAY_PHASE, PROMPT_PENDING,
+                        REACTION_PENDING, SCORES_KEY, TEXT_KEY)
 from .flow import FlowController
 from .pack import RulesPack
 from .prompts import PromptManager
@@ -28,13 +33,13 @@ class AbstractGame(ABC):
     min_players: int = 2
     max_players: int = 4
     capabilities: frozenset[str] = frozenset()
-    phases: tuple[str, ...] = ('play', 'finished')
-    initial_phase_name: str = 'play'
+    phases: tuple[str, ...] = (PLAY_PHASE, FINISHED_PHASE)
+    initial_phase_name: str = PLAY_PHASE
 
-    action_handlers: HandlerRegistry[ActionHandler] = HandlerRegistry('action')
+    action_handlers: HandlerRegistry[ActionHandler] = HandlerRegistry(ACTION_PHASE)
     reaction_handlers: HandlerRegistry[ReactionHandler] = HandlerRegistry(
-        'reaction')
-    prompt_handlers: HandlerRegistry[PromptHandler] = HandlerRegistry('prompt')
+        REACTION_PENDING)
+    prompt_handlers: HandlerRegistry[PromptHandler] = HandlerRegistry(PROMPT_PENDING)
 
     def __init__(self, pack: RulesPack | None = None) -> None:
         self.pack = pack
@@ -72,15 +77,15 @@ class AbstractGame(ABC):
         limit = self.hand_limit(seat)
         if limit is None:
             return False
-        return len(private.get(seat, {}).get('hand', [])) > limit
+        return len(private.get(seat, {}).get(HAND_KEY, [])) > limit
 
     def discard_pending(self, private: dict[int, dict[str, Any]],
                         seat: int) -> PendingSpec | None:
         if not self.over_hand_limit(private, seat):
             return None
-        hand = private.get(seat, {}).get('hand', [])
-        return PendingSpec(seat=seat, kind='discard',
-                           options=tuple(card['id'] for card in hand))
+        hand = private.get(seat, {}).get(HAND_KEY, [])
+        return PendingSpec(seat=seat, kind=DISCARD_PENDING,
+                           options=tuple(card[ID_KEY] for card in hand))
 
     # Hooks a game overrides.
     @abstractmethod
@@ -120,7 +125,7 @@ class AbstractGame(ABC):
         return ''
 
     def is_over(self, ctx: Context) -> bool:
-        return bool(ctx.state.get('over'))
+        return bool(ctx.state.get(OVER_KEY))
 
     def scores(self, ctx: Context) -> list[dict[str, Any]]:
         return []
@@ -168,7 +173,7 @@ class AbstractGame(ABC):
             raise IllegalAction('Waiting for an open choice.')
         if action.actor != ctx.active:
             raise IllegalAction('It is not your turn.')
-        if action.id.startswith('card_action:'):
+        if action.id.startswith(CARD_ACTION_PREFIX):
             if not self.card_actions_available(ctx):
                 raise IllegalAction('That card ability is not available now.')
             return self.apply_card_action(ctx, action)
@@ -188,8 +193,8 @@ class AbstractGame(ABC):
 
     def summary(self, ctx: Context,
                 position: int | None) -> dict[str, Any]:
-        return {'phase': ctx.phase, 'active': ctx.active,
-                'scores': self.scores(ctx)}
+        return {PHASE_KEY: ctx.phase, ACTIVE_KEY: ctx.active,
+                SCORES_KEY: self.scores(ctx)}
 
     # Shared helpers.
     def copies(self, ctx: Context) -> tuple[dict[str, Any], dict[str, Any],
@@ -203,8 +208,8 @@ class AbstractGame(ABC):
         return self.copies(ctx)
 
     def _result(self, state: dict[str, Any], **kwargs: Any) -> Transition:
-        kwargs.setdefault('phase', state.get('phase', self.flow.first()))
-        kwargs.setdefault('active', state.get('active'))
+        kwargs.setdefault(PHASE_KEY, state.get(PHASE_KEY, self.flow.first()))
+        kwargs.setdefault(ACTIVE_KEY, state.get(ACTIVE_KEY))
         return Transition(state=state, **kwargs)
 
     def _name(self, ctx: Context, position: int | None) -> str:
@@ -213,27 +218,27 @@ class AbstractGame(ABC):
         return self.seat_label(ctx, position)
 
     def _hand(self, ctx: Context, seat: int) -> list[dict[str, Any]]:
-        return list(ctx.private.get(seat, {}).get('hand', []))
+        return list(ctx.private.get(seat, {}).get(HAND_KEY, []))
 
     def _card(self, ctx: Context, seat: int,
               card_id: str) -> dict[str, Any] | None:
         return next((card for card in self._hand(ctx, seat)
-                     if card['id'] == card_id), None)
+                     if card[ID_KEY] == card_id), None)
 
     # Card actions.
     def card_action_options(self, ctx: Context,
                             seat: int) -> tuple[ActionOption, ...]:
         options: list[ActionOption] = []
-        for card in ctx.private.get(seat, {}).get('hand', []):
-            for ability in card.get('actions') or ():
-                handler = self.action_handlers.get(str(ability.get('handler')))
+        for card in ctx.private.get(seat, {}).get(HAND_KEY, []):
+            for ability in card.get(ACTIONS_KEY) or ():
+                handler = self.action_handlers.get(str(ability.get(HANDLER_KEY)))
                 params = handler.options(self, ctx, seat, card, ability)
                 if params is None:
                     continue
-                label = str(ability.get('label') or ability.get('text')
-                            or card.get('name'))
+                label = str(ability.get(LABEL_KEY) or ability.get(TEXT_KEY)
+                            or card.get(NAME_KEY))
                 options.append(ActionOption(
-                    id=f'card_action:{card["id"]}:{ability["id"]}',
+                    id=f'card_action:{card[ID_KEY]}:{ability[ID_KEY]}',
                     label=label, params=params))
         return tuple(options)
 
@@ -242,9 +247,9 @@ class AbstractGame(ABC):
         card = self._card(ctx, action.actor, card_id)
         if card is None:
             raise IllegalAction('That card is not in your hand.')
-        ability = next((item for item in card.get('actions') or ()
-                        if item['id'] == ability_id), None)
+        ability = next((item for item in card.get(ACTIONS_KEY) or ()
+                        if item[ID_KEY] == ability_id), None)
         if ability is None:
             raise IllegalAction('That card ability is not available.')
-        handler = self.action_handlers.get(str(ability.get('handler')))
+        handler = self.action_handlers.get(str(ability.get(HANDLER_KEY)))
         return handler.apply(self, ctx, action, card, ability)

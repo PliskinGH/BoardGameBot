@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from ..primitives.rng import rng_for
+from .constants import DECK_SALT, HAND_KEY, ID_KEY
 
 
 @dataclass
@@ -18,7 +19,7 @@ class DeckManager:
     deck_key: str
     discard_key: str
     seed: int
-    salt: str = 'deck'
+    salt: str = DECK_SALT
     count_key: str | None = None
     limit: int | None = None
 
@@ -34,10 +35,10 @@ class DeckManager:
 
     def hand(self, seat: int) -> list[dict[str, Any]]:
         values = self.private.setdefault(seat, {})
-        hand = values.get('hand')
+        hand = values.get(HAND_KEY)
         if hand is None:
             hand = []
-            values['hand'] = hand
+            values[HAND_KEY] = hand
         return cast(list[dict[str, Any]], hand)
 
     def reshuffle(self) -> None:
@@ -92,7 +93,7 @@ class DeckManager:
 
     def discard(self, seat: int, card_id: str) -> dict[str, Any] | None:
         hand = self.hand(seat)
-        card = next((item for item in hand if item['id'] == card_id), None)
+        card = next((item for item in hand if item[ID_KEY] == card_id), None)
         if card is None:
             return None
         self.remove(seat, card_id)
@@ -101,11 +102,11 @@ class DeckManager:
 
     def remove(self, seat: int, card_id: str) -> dict[str, Any] | None:
         hand = self.hand(seat)
-        card = next((item for item in hand if item['id'] == card_id), None)
+        card = next((item for item in hand if item[ID_KEY] == card_id), None)
         if card is None:
             return None
-        self.private[seat]['hand'] = [
-            item for item in hand if item['id'] != card_id]
+        self.private[seat][HAND_KEY] = [
+            item for item in hand if item[ID_KEY] != card_id]
         return card
 
     def _sync_count(self) -> None:

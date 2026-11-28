@@ -6,6 +6,7 @@ from typing import Any
 
 from ..base import Context
 from ..primitives.handlers import HandlerRegistry
+from .constants import HAND_KEY, HANDLER_KEY, KIND_KEY, REACTION_PENDING, REACTIONS_KEY
 from .protocols import ReactionHandler, ReactionOutcome, ReactionWindow
 
 
@@ -17,19 +18,19 @@ class ReactionEngine:
 
     def reactions(self, card: dict[str, Any]) -> tuple[dict[str, Any], ...]:
         """Return a card's reactions, normalising the single ``reaction`` form."""
-        reactions = tuple(card.get('reactions') or ())
-        if not reactions and card.get('reaction'):
-            reactions = (card['reaction'],)
+        reactions = tuple(card.get(REACTIONS_KEY) or ())
+        if not reactions and card.get(REACTION_PENDING):
+            reactions = (card[REACTION_PENDING],)
         normalized: list[dict[str, Any]] = []
         for reaction in reactions:
             item = dict(reaction)
-            if not item.get('handler'):
-                item['handler'] = item.get('kind', '')
+            if not item.get(HANDLER_KEY):
+                item[HANDLER_KEY] = item.get(KIND_KEY, '')
             normalized.append(item)
         return tuple(normalized)
 
     def handler(self, reaction: dict[str, Any]) -> ReactionHandler:
-        return self._handlers.get(str(reaction.get('handler')))
+        return self._handlers.get(str(reaction.get(HANDLER_KEY)))
 
     def window(self, event: str, game: Any, ctx: Context, seat: int,
                card: dict[str, Any], reaction: dict[str, Any],
@@ -54,7 +55,7 @@ class ReactionEngine:
                    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         """Return every card and reaction in ``seat``'s hand legal for ``event``."""
         found: list[tuple[dict[str, Any], dict[str, Any]]] = []
-        for card in private.get(seat, {}).get('hand', []):
+        for card in private.get(seat, {}).get(HAND_KEY, []):
             for reaction in self.reactions(card):
                 window = self.window(event, game, ctx, seat, card, reaction,
                                      state, hidden, private, payload)

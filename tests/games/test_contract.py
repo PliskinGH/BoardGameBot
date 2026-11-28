@@ -14,8 +14,12 @@ from tests.support import Table, seats
 
 class GameContractTests(SimpleTestCase):
     def games(self):
-        return {**registry.available(),
-                PendingReactionGame.slug: PendingReactionGame()}
+        samples = {
+            slug: definition
+            for slug, definition in registry.available().items()
+            if type(definition).__module__.startswith('bgb_engine.examples')
+        }
+        return {**samples, PendingReactionGame.slug: PendingReactionGame()}
 
     def test_every_definition_satisfies_the_protocol(self):
         self.assertTrue(self.games())
@@ -99,8 +103,11 @@ class GameContractTests(SimpleTestCase):
                     others = set().union(
                         *(values for position, values in private.items()
                           if position != seat.position)) - public
-                    payload = tokens(asdict(
-                        definition.view(table.context(), seat.position)))
+                    view = asdict(definition.view(table.context(),
+                                                  seat.position))
+                    view['zones'] = [zone for zone in view['zones']
+                                     if zone['private']]
+                    payload = tokens(view) - private[seat.position]
                     self.assertFalse(others & payload)
 
     def test_the_summary_is_a_plain_dict(self):

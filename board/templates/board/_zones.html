@@ -9,7 +9,12 @@
         {% if zone.cards %}
         <ul class="list-inline mb-1">
           {% for card in zone.cards %}
-          <li class="list-inline-item"><span class="badge text-bg-light border">{{ card.label }}</span></li>
+          <li class="list-inline-item">
+            <span class="zone-card" tabindex="0" aria-label="{{ card.label }}{% if card.detail %}: {{ card.detail }}{% endif %}">
+              <span class="badge text-bg-light border zone-card-label">{{ card.label }}</span>
+              {% if card.detail %}<span class="zone-card-tooltip" role="tooltip">{{ card.detail }}</span>{% endif %}
+            </span>
+          </li>
           {% endfor %}
         </ul>
         {% endif %}

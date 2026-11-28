@@ -517,8 +517,20 @@ class ZoneRowTests(SimpleTestCase):
 
         self.assertEqual(zones.rows(model), [{
             'kind': 'hand', 'label': 'Your hand',
-            'cards': [{'id': 'c1', 'label': '3', 'value': 3}],
+            'cards': [{'id': 'c1', 'label': '3', 'value': 3,
+                       'detail': ''}],
             'hidden_count': None}])
+
+    def test_card_detail_reaches_the_tooltip(self):
+        html = render_to_string('board/_zones.html', {
+            'zones': zones.rows(RenderModel(zones=(ZoneView(
+                kind='hand', label='Your hand',
+                cards=(CardView(id='c1', label='Name',
+                                detail='Long text'),)),)))})
+
+        self.assertIn('zone-card-tooltip', html)
+        self.assertIn('role="tooltip"', html)
+        self.assertIn('Long text', html)
 
     def test_a_model_with_nothing_renders_an_empty_state(self):
         html = render_to_string('board/_state.html', {

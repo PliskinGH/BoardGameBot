@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, overload
 
 from ..primitives.handlers import HandlerRegistry
+from .constants import DEFAULT_CARD_KEY
 from .protocols import ActionHandler, ReactionHandler
 
 SCHEMA_VERSION = 1
@@ -28,7 +29,7 @@ PRIVATE_KEY = 'private'
 LIMIT_KEY = 'limit'
 MIN_KEY = 'min'
 MAX_KEY = 'max'
-DEFAULT_KEY = 'cards'
+DEFAULT_KEY = DEFAULT_CARD_KEY
 
 
 @dataclass(frozen=True)

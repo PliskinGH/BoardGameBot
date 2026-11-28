@@ -8,6 +8,7 @@ from typing import Any
 from ..base import (LogEntry, OutboxItem, PendingSpec, SeatRef, Transition)
 from ..primitives.phases import PhaseMachine
 from ..primitives.turn import TurnOrder
+from .constants import MATCH_OVER_OUTBOX, OVER_KEY, SCORES_KEY
 
 
 @dataclass(frozen=True)
@@ -32,13 +33,13 @@ class FlowController:
                private: dict[int, dict[str, Any]] | None = None,
                reveals: bool | None = None) -> Transition:
         """Return the terminal transition with a ``match_over`` outbox item."""
-        state['over'] = True
+        state[OVER_KEY] = True
         return Transition(
             state=state, hidden=hidden or {}, private=private or {},
             active=None, phase=self.phases.last, over=True, log=log,
             reveals=reveals,
-            outbox=(OutboxItem(kind='match_over',
-                               payload={'scores': scores}),))
+            outbox=(OutboxItem(kind=MATCH_OVER_OUTBOX,
+                               payload={SCORES_KEY: scores}),))
 
     def transition(self, state: dict[str, Any], *, phase: str | None = None,
                    active: int | None = None,

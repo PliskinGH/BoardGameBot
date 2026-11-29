@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-python scripts/install_game_plugins.py
+# A plugin that cannot be installed must not break the deploy.
+if ! python scripts/install_game_plugins.py; then
+    echo "Game plugin installation failed; deploying without plugins." >&2
+fi

@@ -57,3 +57,10 @@ class PluginInstallerTests(SimpleTestCase):
         request = urlopen.call_args.args[0]
         self.assertEqual(request.headers['Authorization'],
                          'Basic dXNlcjpzZWNyZXQ=')
+
+    def test_no_configured_index_is_not_an_error(self):
+        with mock.patch.dict(installer.os.environ, {}, clear=True), \
+                mock.patch.object(installer.subprocess, 'run') as run:
+            self.assertEqual(installer.main(), 0)
+
+        run.assert_not_called()

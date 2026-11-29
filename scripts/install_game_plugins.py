@@ -110,8 +110,9 @@ def main() -> int:
                         format='%(levelname)s %(name)s: %(message)s')
     index_url = os.environ.get(INDEX_URL_ENV, '').strip()
     if not index_url:
-        logger.error('%s is not set.', INDEX_URL_ENV)
-        return 1
+        logger.info('%s is not set; no game plugins to install.',
+                    INDEX_URL_ENV)
+        return 0
     prefix = os.environ.get(PACKAGE_PREFIX_ENV, '').strip()
     fallback_url = (os.environ.get(FALLBACK_INDEX_ENV)
                     or DEFAULT_FALLBACK_INDEX).strip()

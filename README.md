@@ -99,6 +99,10 @@ uv run --no-sync python manage.py createsuperuser
 | `DISCORD_REDIRECT_URI` | No | OAuth2 redirect; defaults to `/discord/callback/` on the running site. |
 | `WEB_BASE_URL` | No | Public base URL of the web page; the bot puts it in its links. |
 | `TEST_GUILD_ID` | No | Space-separated server IDs where slash commands are registered immediately instead of after Discord's global propagation. |
+| `BGB_PLUGIN_INDEX_URL` | No | Simple index of the private game plugin packages, read by `scripts/install_game_plugins.py` at build time. Without it no plugin is installed. |
+| `BGB_PLUGIN_INDEX_USERNAME` / `BGB_PLUGIN_INDEX_PASSWORD` | No | Basic-auth credentials of that index; set both or neither. |
+| `BGB_PLUGIN_PACKAGE_PREFIX` | No | Install only packages whose name starts with this prefix. |
+| `BGB_PLUGIN_FALLBACK_INDEX_URL` | No | Index for the plugins' dependencies; defaults to `https://pypi.org/simple`. |
 
 Without the OAuth variables, the bot still plays; the web page cannot log anyone in.
 

@@ -109,7 +109,7 @@ class MatchAccessTests(TestCase):
 
         self.assertEqual(self.client.get(url).status_code, 404)
 
-    def test_no_post_endpoint_exists(self):
+    def test_the_page_and_state_reject_post(self):
         self.client.force_login(self.players[0])
 
         self.assertEqual(self.client.post(match_url(self.match)).status_code,

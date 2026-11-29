@@ -1,21 +1,29 @@
-"""The read-only web display of matches."""
+"""The read-only web display of matches, plus optional web play."""
 
-from typing import Any
+from typing import Any, cast
 
+from django.contrib import messages
 from django.contrib.auth.mixins import AccessMixin, LoginRequiredMixin
 from django.http import HttpRequest, HttpResponse, HttpResponseBase
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext_lazy as _
+from django.views import View
 from django.views.decorators.cache import never_cache
 from django.views.generic import TemplateView
 
+from bgb_engine.base import IllegalAction
 from core import discord_api
 from core.services import permissions
-from core.models import Guild
+from core.models import Guild, Player
 from games.models import Match, MatchStatus
-from games.services.errors import UnknownGame
+from games.services import actions, undo
+from games.services.errors import (NotASeat, ServiceError, UnknownGame,
+                                   UnknownStep)
 from games.services.matches import match_title
+from games.services.messages import refusal_text
+from games.services.projections import render_model, viewer_position
 
 from . import queries
 from .constants import RECENT_MATCHES_LIMIT
@@ -167,3 +175,116 @@ class MatchStateView(TemplateView):
             return int(raw) if raw is not None else None
         except ValueError:
             return None
+
+
+class MatchWriteView(LoginRequiredMixin, View):
+    """Shared gate for the optional web play endpoints."""
+
+    http_method_names = ['post', 'options']
+    match: Match
+
+    def dispatch(self, request: HttpRequest, *args: Any,
+                 **kwargs: Any) -> HttpResponseBase:
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        self.match = queries.match_for_display(
+            int(kwargs['discord_guild_id']), int(kwargs['pk']))
+        return super().dispatch(request, *args, **kwargs)
+
+    def options(self, request: HttpRequest, *args: Any,
+                **kwargs: Any) -> HttpResponseBase:
+        response = super().options(request, *args, **kwargs)
+        response['Allow'] = 'POST, OPTIONS'
+        return response
+
+    def back(self) -> HttpResponseBase:
+        response = redirect('board:match',
+                            self.match.guild.discord_id, self.match.pk)
+        response.status_code = 303
+        return response
+
+    def fail(self, error: Exception) -> HttpResponseBase:
+        messages.error(self.request, refusal_text(error))
+        return self.back()
+
+    def player(self) -> Player:
+        return cast(Player, self.request.user)
+
+
+class MatchActView(MatchWriteView):
+    """Apply one legal move of the caller's seat."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        match = self.match
+        player = self.player()
+        position = viewer_position(match, player)
+        if position is None:
+            return self.fail(NotASeat('You hold no seat in this match.'))
+        model = render_model(match, player)
+        action_id = request.POST.get('action_id', '')
+        option = next((item for item in model.actions
+                       if item.id == action_id), None)
+        if option is None:
+            return self.fail(IllegalAction('That move is not legal here.'))
+        params: dict[str, Any] = {}
+        for param in option.params:
+            raw = request.POST.get(param.key)
+            values = {str(value): value for value in param.options}
+            if raw is None or raw not in values:
+                return self.fail(
+                    IllegalAction('That move is not legal here.'))
+            params[param.key] = values[raw]
+        expected = self._version(request)
+        try:
+            actions.apply_action(match.pk, player, option.id, params, expected,
+                                 seat_position=position)
+        except (ServiceError, IllegalAction) as error:
+            return self.fail(error)
+        messages.success(request, _('Move played.'))
+        return self.back()
+
+    @staticmethod
+    def _version(request: HttpRequest) -> int | None:
+        raw = request.POST.get('version')
+        try:
+            return int(raw) if raw is not None else None
+        except ValueError:
+            return None
+
+
+class MatchUndoView(MatchWriteView):
+    """Undo the live action, when the policy and the caller allow it."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        try:
+            undo.undo_last_action(
+                self.match.pk, self.player(),
+                force='force' in request.POST,
+                reason=request.POST.get('reason', ''))
+        except (ServiceError, IllegalAction) as error:
+            return self.fail(error)
+        messages.success(request, _('Undone. The board follows.'))
+        return self.back()
+
+
+class MatchRewindView(MatchWriteView):
+    """Rewind back to an earlier step of the log."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        try:
+            target = int(request.POST.get('target_position', ''))
+        except (TypeError, ValueError):
+            return self.fail(
+                UnknownStep('That step is not behind the current position.'))
+        try:
+            undo.rewind_to(
+                self.match.pk, target, self.player(),
+                force='force' in request.POST,
+                reason=request.POST.get('reason', ''))
+        except (ServiceError, IllegalAction) as error:
+            return self.fail(error)
+        messages.success(request, _('Rewound.'))
+        return self.back()

@@ -6,9 +6,9 @@ from django.utils.translation import gettext_lazy as _
 from games import registry
 from bgb_engine.base import GameDefinition
 from games.models import Match, MatchStatus
-from games.services.errors import UnknownGame
+from games.services.errors import NoMatch, UnknownGame
 
-from . import db, errors
+from . import db
 from .limits import CHOICE_LIMIT, CHOICE_NAME_LIMIT
 
 
@@ -85,9 +85,9 @@ async def resolve_match(interaction: Interaction, raw: str | None) -> Match:
                            interaction.channel_id or 0)
     if raw is None:
         if not rows:
-            raise errors.NoMatch(str(_('No match is open here.')))
+            raise NoMatch(str(_('No match is open here.')))
         if len(rows) > 1:
-            raise errors.NoMatch(str(_('Several matches are open here; name '
+            raise NoMatch(str(_('Several matches are open here; name '
                                        'the one you mean.')))
         return rows[0]
     wanted = raw.strip()
@@ -103,4 +103,4 @@ async def resolve_match(interaction: Interaction, raw: str | None) -> Match:
                   match.slug.casefold())
         if wanted.casefold() in labels:
             return match
-    raise errors.NoMatch(str(_('That match is no longer open here.')))
+    raise NoMatch(str(_('That match is no longer open here.')))

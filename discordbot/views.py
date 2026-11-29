@@ -17,9 +17,10 @@ from games.models import Match, MatchStatus, PendingChoice
 from games.services import actions, matches, undo
 from games.services.contexts import definition_for
 from games.services.errors import ServiceError, UnknownGame
+from games.services.messages import refusal_text
 from games.services.projections import render_model, viewer_position
 
-from . import db, discord_api, embeds, errors, replies
+from . import db, discord_api, embeds, replies
 from .limits import (ACTION_LABEL_LIMIT, BUTTON_LABEL_LIMIT,
                      CHOICE_LIMIT, LABEL_LIMIT, LAYOUT_TEXT_LIMIT,
                      MODAL_TITLE_LIMIT, OPTION_LABEL_LIMIT,
@@ -257,7 +258,7 @@ async def undo_match(interaction: discord.Interaction, pk: int, *,
         await db.run_db(undo.undo_last_action, match.pk, player,
                         force=force, reason=reason)
     except (ServiceError, IllegalAction) as error:
-        await replies.reply(interaction, content=errors.refusal_text(error))
+        await replies.reply(interaction, content=refusal_text(error))
         return
     await replies.reply(interaction,
                         content=str(_('Undone. The board follows.')))
@@ -273,7 +274,7 @@ async def join_match(interaction: discord.Interaction, pk: int) -> None:
         seat = await db.run_db(matches.join_match, match.pk, player,
                                seat_name=_display_name(interaction))
     except (ServiceError, IllegalAction) as error:
-        await replies.reply(interaction, content=errors.refusal_text(error))
+        await replies.reply(interaction, content=refusal_text(error))
         return
     await replies.reply(interaction, content=str(
         _('Seat %(number)s is yours.') % {'number': seat.position + 1}))
@@ -288,7 +289,7 @@ async def leave_match(interaction: discord.Interaction, pk: int) -> None:
     try:
         await db.run_db(matches.leave_match, match.pk, player)
     except (ServiceError, IllegalAction) as error:
-        await replies.reply(interaction, content=errors.refusal_text(error))
+        await replies.reply(interaction, content=refusal_text(error))
         return
     await replies.reply(interaction, content=str(_('Your seat is free.')))
 
@@ -333,7 +334,7 @@ async def start_match(interaction: discord.Interaction, pk: int) -> None:
                 await created_thread.delete()
             except discord.HTTPException:
                 pass
-        await replies.reply(interaction, content=errors.refusal_text(error))
+        await replies.reply(interaction, content=refusal_text(error))
         return
     await replies.reply(interaction, content=str(_('The match started.')))
 
@@ -347,7 +348,7 @@ async def close_match(interaction: discord.Interaction, pk: int) -> None:
     try:
         await db.run_db(matches.close_match, match.pk, player)
     except (ServiceError, IllegalAction) as error:
-        await replies.reply(interaction, content=errors.refusal_text(error))
+        await replies.reply(interaction, content=refusal_text(error))
         return
     await replies.reply(interaction, content=str(_('The match is closed.')))
 
@@ -748,7 +749,7 @@ async def apply_choice(interaction: discord.Interaction, pk: int, token: str,
                                 option.id, params, match.version,
                                 seat_position=position)
     except (ServiceError, IllegalAction) as error:
-        await replies.reply(interaction, content=errors.refusal_text(error))
+        await replies.reply(interaction, content=refusal_text(error))
         return
     new_position = await db.run_db(viewer_position, match, player)
     updated = await db.run_db(render_model, match, player)

@@ -21,10 +21,7 @@ BoardGameBot runs asynchronous, turn-based board games in a Discord channel and 
 - A publishable `bgb-engine` workspace package with the game contract, primitives, the data-driven framework and reference plugins.
 - Data-driven games: `AbstractGame` owns the generic loops (deck/hand, hand limits, turn/phase flow, prompts, reactions, view assembly); a `RulesPack` manifest (`data/rules.json`) supplies phases, decks, abilities, board and config. A game may override any hook or load its data itself.
 - **Real-time push** over Channels is implemented; polling remains the fallback for disconnected browsers and Redis failures.
-
-## What remains
-
-- **Optional web play**: POST endpoints for act, undo and rewind, with CSRF, the same visibility rules, and service-error mapping.
+- **Optional web play**: a logged-in seat may act, undo and rewind from the match page through CSRF-protected POST endpoints (`board:match_act`, `board:match_undo`, `board:match_rewind`) that call the same services as Discord, share the `games.services.messages.refusal_text` error mapping, and keep the public display view-only.
 
 ## Stack
 

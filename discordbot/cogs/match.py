@@ -10,11 +10,12 @@ from django.utils.translation import gettext_lazy as _
 
 from games.models import Match, UndoPolicy
 from games.services import matches, outbox, upgrades
-from games.services.errors import ServiceError
+from games.services.errors import NoMatch, ServiceError
 from games.services.log import BOARD_LIMIT, entries as log_entries
+from games.services.messages import refusal_text
 from games.services.projections import render_model
 
-from .. import choices, db, discord_api, embeds, errors, replies, views
+from .. import choices, db, discord_api, embeds, replies, views
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +141,7 @@ class MatchCog(commands.Cog):
                 seat_name=interaction.user.display_name)
         except (ServiceError, ValueError) as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return
         await replies.reply(interaction, content=str(
             _('Match #%(pk)s opened in <#%(channel)s>. '
@@ -160,9 +161,9 @@ class MatchCog(commands.Cog):
             player = await db.player_for(interaction.user)
             seat = await db.run_db(matches.join_match, row.pk, player,
                                    seat_name=interaction.user.display_name)
-        except (ServiceError, errors.NoMatch) as error:
+        except (ServiceError, NoMatch) as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return
         await replies.reply(interaction, content=str(
             _('Seat %(number)s is yours.') % {'number': seat.position + 1}))
@@ -182,9 +183,9 @@ class MatchCog(commands.Cog):
             seats = await db.run_db(
                 matches.fill_match, row.pk, player,
                 seat_name=interaction.user.display_name)
-        except (ServiceError, errors.NoMatch) as error:
+        except (ServiceError, NoMatch) as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return
         numbers = ', '.join(str(seat.position + 1) for seat in seats)
         await replies.reply(interaction, content=str(
@@ -202,9 +203,9 @@ class MatchCog(commands.Cog):
             row = await choices.resolve_match(interaction, match)
             player = await db.player_for(interaction.user)
             await db.run_db(matches.leave_match, row.pk, player)
-        except (ServiceError, errors.NoMatch) as error:
+        except (ServiceError, NoMatch) as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return
         await replies.reply(interaction, content=str(_('Your seat is free.')))
 
@@ -222,9 +223,9 @@ class MatchCog(commands.Cog):
             player = await db.player_for(interaction.user)
             await db.run_db(matches.start_match, row.pk, player,
                             seat_name=interaction.user.display_name)
-        except (ServiceError, errors.NoMatch) as error:
+        except (ServiceError, NoMatch) as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return
         await replies.reply(interaction, content=str(_('The match started.')))
 
@@ -241,9 +242,9 @@ class MatchCog(commands.Cog):
             row = await choices.resolve_match(interaction, match)
             player = await db.player_for(interaction.user)
             await db.run_db(matches.close_match, row.pk, player)
-        except (ServiceError, errors.NoMatch) as error:
+        except (ServiceError, NoMatch) as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return
         await replies.reply(interaction, content=str(_('The match is closed.')))
 
@@ -261,9 +262,9 @@ class MatchCog(commands.Cog):
             player = await db.player_for(interaction.user)
             await db.run_db(upgrades.upgrade_match, row.pk, player,
                             row.version)
-        except (ServiceError, errors.NoMatch) as error:
+        except (ServiceError, NoMatch) as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return
         await replies.reply(interaction,
                             content=str(_('The match now runs the '
@@ -369,9 +370,9 @@ class MatchCog(commands.Cog):
         """Return the match named, or answer the refusal and return None."""
         try:
             return await choices.resolve_match(interaction, raw)
-        except errors.NoMatch as error:
+        except NoMatch as error:
             await replies.reply(interaction,
-                                content=errors.refusal_text(error))
+                                content=refusal_text(error))
             return None
 
     async def cog_app_command_error(

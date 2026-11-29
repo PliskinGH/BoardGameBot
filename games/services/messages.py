@@ -1,18 +1,14 @@
-"""Words a player is given when a service refuses an operation."""
+"""Words a player is shown when a service refuses an operation."""
 
 from django.utils.translation import gettext_lazy as _
 
 from bgb_engine.base import IllegalAction
 from games.services.errors import (AlreadySeated, MatchClosed, MatchFull,
-                                   NotAdmin, NotASeat, NotHost, NothingToUndo,
-                                   NotYourAction,
+                                   NoMatch, NotAdmin, NotASeat, NotHost,
+                                   NothingToUndo, NotYourAction,
                                    RulesUpgradeUnavailable, SeatsOpen,
                                    StaleMatch, StaleRules, ThreadOccupied,
                                    UndoForbidden, UnknownGame)
-
-
-class NoMatch(Exception):
-    """No match of this server is open, or the one named is gone."""
 
 
 def refusal_text(error: Exception) -> str:

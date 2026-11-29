@@ -1,13 +1,13 @@
 # BoardGameBot
 
-A Discord bot for asynchronous, turn-based board games, with a web page that shows each table and lets a server share a match outside Discord.
+A Discord bot for asynchronous, turn-based board games, with a web page that shows each table, lets a seated player take a turn, and lets a server share a match outside Discord.
 
 ## What it does
 
 - Opens a table in a Discord channel or public thread and seats players.
 - Posts the live board message for each match, with buttons to join, leave, start, close, take a turn, undo and open private information; a new active player is pinged when the board is replaced.
 - Keeps an action log, undo, and a final recap.
-- Shows the table on the web; a server can make its matches public for visitors.
+- Shows the table on the web, where a seated player can take a turn, undo and rewind; a server can make its matches public for visitors.
 - Includes Card Sample Game and Grid Sample Game as sample games.
 
 ## Engine package
@@ -54,7 +54,7 @@ Log in with Discord to see:
 
 The server settings page lets a manager choose the default channel, the role pinged when a match opens, and whether new matches use a thread. The same defaults are available through `/manager channel`, `/manager ping` and `/manager thread`.
 
-A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information; nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
+A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information and the moves they may make, with buttons to play a move, undo the live action, and rewind to an earlier step; a host or manager may also force an undo or rewind with a reason. Nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
 
 A server can make its matches public. Set **public display** on the server in the Django admin (`/admin/`); visitors who are not logged in then see the public state only, never a hand. Without it, a match page asks for a Discord login.
 

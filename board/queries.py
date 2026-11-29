@@ -6,14 +6,18 @@ from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 
 from core.models import Player
-from games.models import Match, MatchStatus
+from bgb_engine.base import Param, RenderModel
+from games.models import Action, Match, MatchStatus
 from games.services.contexts import definition_for
 from games.services.errors import UnknownGame
 from games.services.log import WEB_LIMIT
 from games.services.matches import match_title
-from games.services.projections import render_model, summary
+from games.services.permissions import may_manage
+from games.services.projections import render_model, summary, viewer_position
 
 from .renderers import graph, grid, log, seats, standings, zones
+
+REWIND_STEP_LIMIT = 20
 
 
 def current_player(request: HttpRequest) -> Player | None:
@@ -44,6 +48,8 @@ def state_context(match: Match, player: Player | None,
     model = render_model(match, player)
     name = game_name(match)
     finished = match.status == MatchStatus.FINISHED
+    position = viewer_position(match, player)
+    can_play = position is not None and match.status == MatchStatus.ACTIVE
     return {
         'match': match,
         'game_name': name,
@@ -53,6 +59,11 @@ def state_context(match: Match, player: Player | None,
         'state_url': state_url,
         'is_setup': match.status == MatchStatus.SETUP,
         'is_finished': finished,
+        'viewer_position': position,
+        'can_play': can_play,
+        'may_manage': may_manage(match, player) if player is not None else False,
+        'action_forms': action_forms(model),
+        'rewind_steps': rewind_steps(match) if can_play else [],
         'setup_seats': seats.setup_rows(match),
         'seats': seats.rows(model),
         'graph': graph.rows(model),
@@ -62,3 +73,59 @@ def state_context(match: Match, player: Player | None,
                       if finished else []),
         'log': log.entries(match, limit=WEB_LIMIT),
     }
+
+
+def action_forms(model: RenderModel) -> list[dict[str, Any]]:
+    """Return the viewer's legal actions with their argument choices."""
+    return [
+        {'option': option,
+         'params': [{'param': param, 'choices': param_choices(model, param)}
+                    for param in option.params]}
+        for option in model.actions
+    ]
+
+
+def param_choices(model: RenderModel, param: Param) -> list[tuple[Any, str]]:
+    """Return the value/label pairs one argument may offer this viewer."""
+    hand = next((zone for zone in model.zones if zone.private), None)
+    cards = {card.id: card.label for card in hand.cards} if hand else {}
+    seat_labels = {seat.position: seat.label for seat in model.seats}
+    choices: list[tuple[Any, str]] = []
+    for index, value in enumerate(param.options):
+        if index < len(param.labels):
+            label = param.labels[index]
+        else:
+            label = str(value)
+            if param.kind == 'card':
+                label = cards.get(str(value), label)
+            elif param.kind == 'seat' and isinstance(value, int):
+                label = seat_labels.get(value, label)
+        choices.append((value, label))
+    return choices
+
+
+def rewind_steps(match: Match) -> list[tuple[int, str]]:
+    """Return the positions behind the live one a rewind may target."""
+    steps: list[tuple[int, str]] = []
+    seen: set[int] = set()
+    position = match.position
+    while position > 0 and len(steps) < REWIND_STEP_LIMIT:
+        action = (Action.objects.select_related('snapshot')
+                  .filter(match=match, seq=position).first())
+        if action is None or not hasattr(action, 'snapshot'):
+            break
+        previous = action.snapshot.data.get('position')
+        if previous is None or previous in seen:
+            break
+        seen.add(previous)
+        steps.append((previous, f'#{previous} {_step_label(action)}'))
+        position = previous
+    return steps
+
+
+def _step_label(action: Action) -> str:
+    """Describe the action a rewind step would undo."""
+    stored = action.result.get('log', [])
+    if stored:
+        return str(stored[0].get('text', ''))
+    return f'{action.type} #{action.seq}'

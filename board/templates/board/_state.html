@@ -25,6 +25,8 @@
 
   {% include 'board/_zones.html' %}
 
+  {% include 'board/_actions.html' %}
+
   {% if model.pending %}
   <div class="alert alert-warning">
     <span class="fw-semibold">{{ model.pending.label }}</span>

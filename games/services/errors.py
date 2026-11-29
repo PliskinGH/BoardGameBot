@@ -75,3 +75,7 @@ class StaleRules(ServiceError):
 
 class RulesUpgradeUnavailable(ServiceError):
     """The installed rules cannot carry this match over."""
+
+
+class NoMatch(ServiceError):
+    """No match of this server is open, or the one named is gone."""

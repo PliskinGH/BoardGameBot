@@ -8,11 +8,12 @@ import discord
 from django.test import (SimpleTestCase, TestCase, TransactionTestCase,
                          override_settings)
 
-from discordbot import errors, views
+from discordbot import views
 from games.models import MatchStatus
 from games.services import matches
 from bgb_engine.base import ActionOption, Param, RenderModel
 from games.services.errors import UndoForbidden
+from games.services.messages import refusal_text
 from tests.discordbot.fakes import (FakeBot, FakeChannel, FakeInteraction,
                                     bot_match, discord_player, interaction_for,
                                     mark_hand, setup_match)
@@ -456,7 +457,7 @@ class UndoTextTests(NoDiscordMixin, SimpleTestCase):
         for reason, fragment in cases.items():
             with self.subTest(reason=reason):
                 self.assertIn(fragment,
-                              errors.refusal_text(UndoForbidden(reason)))
+                              refusal_text(UndoForbidden(reason)))
 
 
 class UndoPanelTests(NoDiscordMixin, TransactionTestCase):

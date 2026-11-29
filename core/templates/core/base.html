@@ -17,12 +17,20 @@
       crossorigin="anonymous">
 <link rel="stylesheet" href="{% static 'css/theme.css' %}">
 <link rel="stylesheet" href="{% static 'css/site.css' %}">
+<link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
+<link rel="icon" type="image/svg+xml" href="{% static 'img/bgb.svg' %}">
+<link rel="icon" type="image/png" sizes="96x96" href="{% static 'img/favicon-96x96.png' %}">
+<link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/apple-touch-icon.png' %}">
+<link rel="manifest" href="{% static 'img/site.webmanifest' %}">
 {% block media_css %}{% endblock %}
 </head>
 <body>
 <nav class="navbar navbar-expand-lg bg-primary" data-bs-theme="dark">
   <div class="container">
-    <a class="navbar-brand" href="{% url 'board:index' %}">BoardGameBot</a>
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'board:index' %}">
+      <img src="{% static 'img/apple-touch-icon.png' %}" alt="" width="28" height="28" class="rounded">
+      BoardGameBot
+    </a>
     {% if user.is_authenticated %}
     <div class="ms-auto d-flex align-items-center gap-3">
       <span class="navbar-text">{{ user.display_name }}</span>

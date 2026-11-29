@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BGB">
+  <title>BGB</title>
+  <g fill="#5865f2">
+    <rect x="16" y="16" width="232" height="232" rx="44"/>
+    <rect x="264" y="16" width="232" height="232" rx="44"/>
+    <rect x="16" y="264" width="232" height="232" rx="44"/>
+    <rect x="264" y="264" width="232" height="232" rx="44"/>
+  </g>
+  <g fill="#ffffff" font-family="'Arial Black','Arial',Helvetica,sans-serif" font-weight="900" font-size="240" text-anchor="middle" dominant-baseline="central">
+    <text x="132" y="132">B</text>
+    <text x="132" y="380">G</text>
+    <text x="380" y="380">B</text>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="322" cy="74" r="24"/>
+    <circle cx="380" cy="132" r="24"/>
+    <circle cx="438" cy="190" r="24"/>
+  </g>
+</svg>

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n static %}
 {% blocktranslate with page=page_title site=site_title asvar full_title %}{{ page }} | {{ site }}{% endblocktranslate %}
 <title>{{ full_title }}</title>
 <meta name="title" content="{{ full_title }}">
@@ -9,3 +9,8 @@
 <meta property="og:title" content="{{ full_title }}">
 <meta property="og:description" content="{{ description }}">
 <meta name="twitter:card" content="summary">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/web-app-manifest-512x512.png' %}">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="{{ site_title }}">
+<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/web-app-manifest-512x512.png' %}">

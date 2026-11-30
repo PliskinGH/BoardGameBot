@@ -11,7 +11,7 @@ from discordbot.choices import match_label, open_matches
 from discordbot.cogs.manager import ManagerCog
 from discordbot.cogs.match import MatchCog, game_autocomplete, match_autocomplete
 from bgb_engine.examples.card_sample.definition import CardSampleGame
-from games.models import Match, MatchStatus, UndoPolicy
+from games.models import GuildGame, Match, MatchStatus, UndoPolicy
 from games.services import matches
 from tests.discordbot.fakes import (FakeChannel, FakeGuild, FakeInteraction,
                                     FakeRole, FakeThread, FakeUser,
@@ -27,6 +27,15 @@ def run(command, interaction, *args, cog_class=MatchCog, **kwargs):
     asyncio.run(command.callback(cog, interaction, *args, **kwargs))
 
 
+def enable_game(discord_id: int = 7, slug: str = 'card-sample-game'):
+    """Make a game available in a guild, creating the guild when missing."""
+    guild, _created = Guild.objects.get_or_create(
+        discord_id=discord_id, defaults={'name': 'Seven'})
+    GuildGame.objects.update_or_create(
+        guild=guild, slug=slug, defaults={'enabled': True})
+    return guild
+
+
 class NewCommandTests(NoDiscordMixin, TransactionTestCase):
     def setUp(self):
         self.interaction = FakeInteraction(user=FakeUser(42, 'user42'),
@@ -34,6 +43,7 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
                                            channel_id=100)
 
     def test_it_opens_a_match_in_the_channel(self):
+        enable_game()
         run(MatchCog.new, self.interaction, 'card-sample-game', None, UndoPolicy.SAFE)
 
         match = Match.objects.get()
@@ -46,6 +56,7 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
                       self.interaction.followup.sent[0]['content'])
 
     def test_it_records_the_name_and_the_server_name(self):
+        enable_game()
         self.interaction = FakeInteraction(
             user=FakeUser(42, 'user42', display_name='Wendy'),
             guild=FakeGuild(7, 'Seven'), channel_id=100)
@@ -65,6 +76,7 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
                       self.interaction.followup.sent[0]['content'])
 
     def test_a_table_too_large_is_refused(self):
+        enable_game()
         run(MatchCog.new, self.interaction, 'card-sample-game', 9, UndoPolicy.SAFE)
 
         self.assertFalse(Match.objects.exists())
@@ -72,8 +84,9 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
                       self.interaction.followup.sent[0]['content'])
 
     def test_the_guild_default_channel_is_used(self):
-        Guild.objects.create(discord_id=7, name='Seven',
-                             default_channel_id=200)
+        guild = enable_game()
+        guild.default_channel_id = 200
+        guild.save(update_fields=['default_channel_id'])
         self.interaction.guild = FakeGuild(
             7, 'Seven', channels={200: FakeChannel(200)})
 
@@ -83,8 +96,9 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(Match.objects.get().channel_id, 200)
 
     def test_an_explicit_channel_overrides_the_default(self):
-        Guild.objects.create(discord_id=7, name='Seven',
-                             default_channel_id=200)
+        guild = enable_game()
+        guild.default_channel_id = 200
+        guild.save(update_fields=['default_channel_id'])
         self.interaction.guild = FakeGuild(
             7, 'Seven', channels={200: FakeChannel(200)})
 
@@ -94,8 +108,9 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(Match.objects.get().channel_id, 300)
 
     def test_an_unusable_default_falls_back_to_the_current_channel(self):
-        Guild.objects.create(discord_id=7, name='Seven',
-                             default_channel_id=999)
+        guild = enable_game()
+        guild.default_channel_id = 999
+        guild.save(update_fields=['default_channel_id'])
         self.interaction.guild = FakeGuild(
             7, 'Seven', channels={999: FakeThread(999, parent_id=100)})
 
@@ -105,8 +120,9 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(Match.objects.get().channel_id, 100)
 
     def test_the_guild_default_ping_role_is_stored(self):
-        Guild.objects.create(discord_id=7, name='Seven',
-                             default_ping_role_id=55)
+        guild = enable_game()
+        guild.default_ping_role_id = 55
+        guild.save(update_fields=['default_ping_role_id'])
         self.interaction.guild = FakeGuild(
             7, 'Seven', roles={55: FakeRole(55)})
 
@@ -116,8 +132,9 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(Match.objects.get().ping_role_id, 55)
 
     def test_an_explicit_ping_role_overrides_the_default(self):
-        Guild.objects.create(discord_id=7, name='Seven',
-                             default_ping_role_id=55)
+        guild = enable_game()
+        guild.default_ping_role_id = 55
+        guild.save(update_fields=['default_ping_role_id'])
         self.interaction.guild = FakeGuild(
             7, 'Seven', roles={55: FakeRole(55)})
 
@@ -125,6 +142,40 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
             UndoPolicy.SAFE, ping=FakeRole(66))
 
         self.assertEqual(Match.objects.get().ping_role_id, 66)
+
+    def test_a_game_that_was_never_enabled_is_refused(self):
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        self.assertFalse(Match.objects.exists())
+        self.assertIn('not available',
+                      self.interaction.followup.sent[0]['content'])
+
+    def test_the_game_default_channel_is_used(self):
+        guild = enable_game()
+        GuildGame.objects.update_or_create(
+            guild=guild, slug='card-sample-game',
+            defaults={'enabled': True, 'default_channel_id': 200})
+        self.interaction.guild = FakeGuild(
+            7, 'Seven', channels={200: FakeChannel(200)})
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        self.assertEqual(Match.objects.get().channel_id, 200)
+
+    def test_the_game_default_ping_role_is_stored(self):
+        guild = enable_game()
+        GuildGame.objects.update_or_create(
+            guild=guild, slug='card-sample-game',
+            defaults={'enabled': True, 'default_ping_role_id': 55})
+        self.interaction.guild = FakeGuild(
+            7, 'Seven', roles={55: FakeRole(55)})
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE)
+
+        self.assertEqual(Match.objects.get().ping_role_id, 55)
 
     def test_a_match_cannot_be_opened_inside_a_thread(self):
         thread = FakeThread(900, parent_id=100)
@@ -140,6 +191,7 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
                       self.interaction.followup.sent[0]['content'])
 
     def test_creating_a_match_does_not_create_a_thread(self):
+        enable_game()
         run(MatchCog.new, self.interaction, 'card-sample-game', None,
             UndoPolicy.SAFE)
 
@@ -150,10 +202,24 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
 
 
 class AutocompleteTests(NoDiscordMixin, TransactionTestCase):
-    def test_the_installed_games_are_offered(self):
-        choices = asyncio.run(game_autocomplete(mock.Mock(), 'card'))
+    def test_the_enabled_games_are_offered(self):
+        enable_game()
+        interaction = FakeInteraction(user=FakeUser(42, 'user42'),
+                                      guild=FakeGuild(7, 'Seven'),
+                                      channel_id=100)
+
+        choices = asyncio.run(game_autocomplete(interaction, 'card'))
 
         self.assertEqual([choice.value for choice in choices], ['card-sample-game'])
+
+    def test_a_disabled_game_is_not_offered(self):
+        interaction = FakeInteraction(user=FakeUser(42, 'user42'),
+                                      guild=FakeGuild(7, 'Seven'),
+                                      channel_id=100)
+
+        choices = asyncio.run(game_autocomplete(interaction, 'card'))
+
+        self.assertEqual(choices, [])
 
     def test_a_match_is_offered_by_its_label(self):
         match, players = bot_match()
@@ -530,5 +596,114 @@ class ManagerCommandTests(NoDiscordMixin, TransactionTestCase):
         match.guild.refresh_from_db()
         self.assertFalse(match.guild.thread_enabled)
         self.assertIn('stay in their channel',
+                      interaction.followup.sent[0]['content'])
+
+    def test_a_manager_sets_a_game_channel(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.channel_set, interaction, FakeChannel(200),
+            game='card-sample-game', cog_class=ManagerCog)
+
+        row = GuildGame.objects.get(guild=match.guild,
+                                    slug='card-sample-game')
+        self.assertEqual(row.default_channel_id, 200)
+        self.assertFalse(row.enabled)
+        self.assertIn('card-sample-game',
+                      interaction.followup.sent[0]['content'])
+
+    def test_a_manager_shows_a_game_channel(self):
+        match, host, _guest = setup_match()
+        GuildGame.objects.create(guild=match.guild, slug='card-sample-game',
+                                 enabled=True, default_channel_id=200)
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.channel_show, interaction, game='card-sample-game',
+            cog_class=ManagerCog)
+
+        self.assertIn('<#200>', interaction.followup.sent[0]['content'])
+
+    def test_a_manager_sets_a_game_ping_role(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.ping_set, interaction, FakeRole(300),
+            game='card-sample-game', cog_class=ManagerCog)
+
+        row = GuildGame.objects.get(guild=match.guild,
+                                    slug='card-sample-game')
+        self.assertEqual(row.default_ping_role_id, 300)
+        self.assertFalse(row.enabled)
+
+    def test_a_manager_sets_a_game_thread(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.thread_on, interaction, game='card-sample-game',
+            cog_class=ManagerCog)
+
+        row = GuildGame.objects.get(guild=match.guild,
+                                    slug='card-sample-game')
+        self.assertTrue(row.thread_enabled)
+        self.assertFalse(row.enabled)
+
+    def test_a_manager_sets_the_guild_public_display(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.public_on, interaction, cog_class=ManagerCog)
+
+        match.guild.refresh_from_db()
+        self.assertTrue(match.guild.public_display)
+        self.assertIn('shown to visitors',
+                      interaction.followup.sent[0]['content'])
+
+    def test_a_manager_sets_a_game_public_display(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.public_on, interaction, game='card-sample-game',
+            cog_class=ManagerCog)
+
+        row = GuildGame.objects.get(guild=match.guild,
+                                    slug='card-sample-game')
+        self.assertTrue(row.public_display)
+        self.assertFalse(row.enabled)
+
+    def test_games_can_be_enabled_and_disabled(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.games_enable, interaction, 'card-sample-game',
+            cog_class=ManagerCog)
+        row = GuildGame.objects.get(guild=match.guild,
+                                    slug='card-sample-game')
+        self.assertTrue(row.enabled)
+
+        run(ManagerCog.games_disable, interaction, 'card-sample-game',
+            cog_class=ManagerCog)
+        row.refresh_from_db()
+        self.assertFalse(row.enabled)
+
+    def test_games_list_reports_the_state(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.games_list, interaction, cog_class=ManagerCog)
+
+        content = interaction.followup.sent[0]['content']
+        self.assertIn('card-sample-game', content)
+        self.assertIn('disabled', content)
+
+    def test_games_reset_deletes_the_rows(self):
+        match, host, _guest = setup_match()
+        GuildGame.objects.create(guild=match.guild, slug='card-sample-game',
+                                 enabled=True)
+        interaction = interaction_for(host, match, manage_guild=True)
+
+        run(ManagerCog.games_reset, interaction, cog_class=ManagerCog)
+
+        self.assertFalse(GuildGame.objects.filter(guild=match.guild).exists())
+        self.assertIn('default',
                       interaction.followup.sent[0]['content'])
 

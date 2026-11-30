@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from bgb_engine.base import OutboxItem
 from discordbot import outbox_worker
-from games.models import OutboxMessage, OutboxStatus
+from games.models import GuildGame, OutboxMessage, OutboxStatus
 from games.services import matches, outbox
 from tests.discordbot.fakes import (FakeBot, FakeChannel, FakeMessage,
                                     FakeThread, bot_match, setup_match)
@@ -304,6 +304,22 @@ class DeliveryTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(self.match.message_id, 900)
         self.assertEqual(self.match.thread_id, 1600)
         self.assertEqual(self.match.post_channel_id, 100)
+
+    def test_a_game_override_creates_the_setup_thread(self):
+        send = mock.AsyncMock(return_value=900)
+        edit = mock.AsyncMock()
+        self.match, _host, _guest = setup_match()
+        OutboxMessage.objects.filter(match=self.match).delete()
+        GuildGame.objects.create(guild=self.match.guild,
+                                 slug=self.match.slug, enabled=True,
+                                 thread_enabled=True)
+        self.bot = FakeBot(FakeChannel(100))
+        outbox.enqueue(self.match)
+
+        self._run(send, edit)
+
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.thread_id, 1600)
 
     def test_a_live_thread_receives_the_board(self):
         send = mock.AsyncMock(return_value=906)

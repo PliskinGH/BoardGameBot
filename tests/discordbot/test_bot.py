@@ -49,7 +49,8 @@ class BotTests(NoDiscordMixin, SimpleTestCase):
              'private', 'hand', 'board', 'status', 'close', 'upgrade'})
         self.assertEqual(
             {command.name for command in groups['manager'].commands},
-            {'add', 'remove', 'channel', 'ping', 'thread'})
+            {'add', 'remove', 'channel', 'ping', 'thread', 'public',
+             'games'})
 
     def test_the_hook_loads_the_cog_and_starts_the_worker(self):
         bot = create_bot()

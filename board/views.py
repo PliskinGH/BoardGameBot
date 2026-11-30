@@ -100,7 +100,7 @@ class MatchView(AccessMixin, TemplateView):
         self.match = queries.match_for_display(
             int(kwargs['discord_guild_id']), int(kwargs['pk']))
         if (not request.user.is_authenticated
-                and not self.match.guild.public_display):
+                and not queries.public_display(self.match)):
             return self.handle_no_permission()
         return super().dispatch(request, *args, **kwargs)
 
@@ -139,7 +139,7 @@ class MatchStateView(TemplateView):
         self.match = queries.match_for_display(
             int(kwargs['discord_guild_id']), int(kwargs['pk']))
         if (not request.user.is_authenticated
-                and not self.match.guild.public_display):
+                and not queries.public_display(self.match)):
             return HttpResponse(status=403)
         return super().dispatch(request, *args, **kwargs)
 

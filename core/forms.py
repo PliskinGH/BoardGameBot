@@ -62,13 +62,16 @@ class ChannelForm(SettingsForm):
                                    _('Search a channel')}))
 
     def __init__(self, *args: Any, options: list[dict[str, Any]] | None = None,
-                 current: int | None = None, **kwargs: Any) -> None:
+                 current: int | None = None, empty_label: str | None = None,
+                 **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         field = self.fields['channel_id']
         assert isinstance(field, forms.ChoiceField)
         field.required = False
         field.choices = picker_choices(
-            options, current, empty_label=str(_('No channel')))
+            options, current,
+            empty_label=(empty_label if empty_label is not None
+                         else str(_('No channel'))))
         self.initial['channel_id'] = (
             str(current) if current is not None else '')
 
@@ -82,13 +85,16 @@ class PingRoleForm(SettingsForm):
         widget=SearchWidget(attrs={'data-placeholder': _('Search a role')}))
 
     def __init__(self, *args: Any, options: list[dict[str, Any]] | None = None,
-                 current: int | None = None, **kwargs: Any) -> None:
+                 current: int | None = None, empty_label: str | None = None,
+                 **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         field = self.fields['role_id']
         assert isinstance(field, forms.ChoiceField)
         field.required = False
         field.choices = picker_choices(
-            options, current, '@', empty_label=str(_('No ping role')))
+            options, current, '@',
+            empty_label=(empty_label if empty_label is not None
+                         else str(_('No ping role'))))
         self.initial['role_id'] = (
             str(current) if current is not None else '')
 
@@ -102,6 +108,58 @@ class ThreadForm(SettingsForm):
         required=False,
         help_text=_('The thread is created under the channel join post and '
                     'is used once the match starts.'))
+
+
+class PublicDisplayForm(SettingsForm):
+    """Whether new matches are served to visitors who are not logged in."""
+
+    auto_id_prefix = 'public'
+    enabled = forms.BooleanField(
+        label=_('Serve matches to visitors who are not logged in'),
+        required=False)
+
+
+class GameSelectionForm(SettingsForm):
+    """Which installed games this server makes available."""
+
+    auto_id_prefix = 'games'
+    games = forms.MultipleChoiceField(
+        label=_('Available games'),
+        widget=forms.CheckboxSelectMultiple,
+        choices=(),
+        required=False)
+
+    def __init__(self, *args: Any,
+                 choices: list[tuple[str, str]] | None = None,
+                 **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        field = self.fields['games']
+        assert isinstance(field, forms.MultipleChoiceField)
+        field.choices = choices or []
+
+
+class ThreadOverrideForm(SettingsForm):
+    """The per-game thread override."""
+
+    auto_id_prefix = 'thread_override'
+    enabled = forms.ChoiceField(
+        label=_('Game thread'),
+        choices=(('', _('Use server default')),
+                 ('on', _('Create a thread')),
+                 ('off', _('Stay in the channel'))),
+        required=False)
+
+
+class PublicDisplayOverrideForm(SettingsForm):
+    """The per-game public display override."""
+
+    auto_id_prefix = 'public_override'
+    enabled = forms.ChoiceField(
+        label=_('Public display'),
+        choices=(('', _('Use server default')),
+                 ('on', _('Show to visitors')),
+                 ('off', _('Private to the server'))),
+        required=False)
 
 
 def form_errors(form: forms.Form) -> str:

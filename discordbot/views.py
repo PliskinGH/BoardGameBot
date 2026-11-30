@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from core.models import Player
 from bgb_engine.base import ActionOption, IllegalAction, Param, RenderModel
 from games.models import Match, MatchStatus, PendingChoice
-from games.services import actions, matches, undo
+from games.services import actions, guild_games, matches, undo
 from games.services.contexts import definition_for
 from games.services.errors import ServiceError, UnknownGame
 from games.services.messages import refusal_text
@@ -303,7 +303,9 @@ async def start_match(interaction: discord.Interaction, pk: int) -> None:
     created_thread: discord.Thread | None = None
     attached = False
     join_id = match.message_id or match.board_message_id
-    if (match.status == MatchStatus.SETUP and match.guild.thread_enabled
+    settings = await db.run_db(guild_games.game_settings, match.guild,
+                               match.slug)
+    if (match.status == MatchStatus.SETUP and settings.thread_enabled
             and not match.thread_id):
         if not join_id:
             await replies.reply(interaction, content=str(

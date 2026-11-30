@@ -1,37 +1,84 @@
 """Resolve the values Discord sends against the choices the bot offered."""
 
+from typing import TYPE_CHECKING
+
 from discord import Interaction, app_commands
 from django.utils.translation import gettext_lazy as _
 
 from games import registry
+from games.services import guild_games
+from games.services.errors import GameUnavailable, NoMatch, UnknownGame
 from bgb_engine.base import GameDefinition
 from games.models import Match, MatchStatus
-from games.services.errors import NoMatch, UnknownGame
 
 from . import db
 from .limits import CHOICE_LIMIT, CHOICE_NAME_LIMIT
 
+if TYPE_CHECKING:
+    from core.models import Guild
 
-def game_choices(current: str) -> list[app_commands.Choice[str]]:
-    """Return the installed games whose label matches what was typed."""
+
+def _label(definition: GameDefinition) -> str:
+    """Return how a game is offered in autocomplete."""
+    return f'{definition.name} ({definition.slug})'
+
+
+def _matches(definition: GameDefinition, wanted: str) -> bool:
+    """Return True when ``wanted`` names ``definition``."""
+    wanted = wanted.casefold()
+    return wanted in (definition.slug.casefold(),
+                      definition.name.casefold(),
+                      _label(definition).casefold())
+
+
+def game_choices(current: str,
+                 slugs: list[str]) -> list[app_commands.Choice[str]]:
+    """Return the enabled games whose label matches what was typed."""
     wanted = current.strip().casefold()
+    definitions = registry.available()
     choices = []
-    for definition in registry.available().values():
-        label = f'{definition.name} ({definition.slug})'
+    for slug in slugs:
+        definition = definitions.get(slug)
+        if definition is None:
+            continue
+        label = _label(definition)
         if not wanted or wanted in label.casefold():
             choices.append(app_commands.Choice(name=label[:CHOICE_NAME_LIMIT],
                                                value=definition.slug))
     return choices[:CHOICE_LIMIT]
 
 
-def resolve_game(raw: str) -> GameDefinition:
-    """Return the game named by slug, display name or autocomplete label."""
+def registered_game_choices(current: str) -> list[app_commands.Choice[str]]:
+    """Return every installed game whose label matches what was typed."""
+    wanted = current.strip().casefold()
+    choices = []
+    for definition in registry.available().values():
+        label = _label(definition)
+        if not wanted or wanted in label.casefold():
+            choices.append(app_commands.Choice(name=label[:CHOICE_NAME_LIMIT],
+                                               value=definition.slug))
+    return choices[:CHOICE_LIMIT]
+
+
+def resolve_game(raw: str, guild: 'Guild') -> GameDefinition:
+    """Return the enabled game named by slug, name or autocomplete label."""
+    wanted = raw.strip()
+    available = set(guild_games.available_slugs(guild))
+    definitions = registry.available()
+    for slug, definition in definitions.items():
+        if slug in available and _matches(definition, wanted):
+            return definition
+    for definition in definitions.values():
+        if _matches(definition, wanted):
+            raise GameUnavailable(wanted)
+    raise UnknownGame(wanted)
+
+
+def resolve_registered_game(raw: str) -> GameDefinition:
+    """Return any installed game named by slug, name or autocomplete label."""
     wanted = raw.strip()
     for definition in registry.available().values():
-        label = f'{definition.name} ({definition.slug})'
-        if wanted.casefold() in (definition.slug.casefold(),
-                                 definition.name.casefold(),
-                                 label.casefold()):
+        if _matches(definition, wanted):
             return definition
     raise UnknownGame(wanted)
 
@@ -88,7 +135,7 @@ async def resolve_match(interaction: Interaction, raw: str | None) -> Match:
             raise NoMatch(str(_('No match is open here.')))
         if len(rows) > 1:
             raise NoMatch(str(_('Several matches are open here; name '
-                                       'the one you mean.')))
+                                 'the one you mean.')))
         return rows[0]
     wanted = raw.strip()
     if wanted.isdigit():

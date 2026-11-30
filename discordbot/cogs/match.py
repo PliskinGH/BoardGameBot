@@ -9,7 +9,7 @@ from discord.ext import commands
 from django.utils.translation import gettext_lazy as _
 
 from games.models import Match, UndoPolicy
-from games.services import matches, outbox, upgrades
+from games.services import guild_games, matches, outbox, upgrades
 from games.services.errors import NoMatch, ServiceError
 from games.services.log import BOARD_LIMIT, entries as log_entries
 from games.services.messages import refusal_text
@@ -34,8 +34,8 @@ async def _channel_by_id(bot: commands.Bot, guild: discord.Guild,
 
 
 async def _target_channel(bot: commands.Bot, interaction: discord.Interaction,
-                          guild: object,
-                          selected: discord.TextChannel | None
+                          selected: discord.TextChannel | None,
+                          default_id: int | None
                           ) -> discord.TextChannel | None:
     """Resolve the explicit, default or current text channel."""
     if selected is not None:
@@ -45,25 +45,23 @@ async def _target_channel(bot: commands.Bot, interaction: discord.Interaction,
     discord_guild = interaction.guild
     if discord_guild is None:
         return None
-    default_id = getattr(guild, 'default_channel_id', None)
     if default_id:
         channel = await _channel_by_id(bot, discord_guild, default_id)
         if channel is not None:
             return channel
         logger.warning('Guild %s has unusable default channel %s',
-                       getattr(guild, 'discord_id', '?'), default_id)
+                       discord_guild.id, default_id)
     current = interaction.channel
     if current is not None and discord_api.is_text_channel(current):
         return cast(discord.TextChannel, current)
     return None
 
 
-def _ping_role(interaction: discord.Interaction, guild: object,
+def _ping_role(interaction: discord.Interaction, role_id: int | None,
                selected: discord.Role | None) -> discord.Role | None:
     """Resolve the explicit or default role to ping at creation."""
     if selected is not None:
         return selected
-    role_id = getattr(guild, 'default_ping_role_id', None)
     if not role_id or interaction.guild is None:
         return None
     get_role = getattr(interaction.guild, 'get_role', None)
@@ -73,8 +71,12 @@ def _ping_role(interaction: discord.Interaction, guild: object,
 async def game_autocomplete(
         interaction: discord.Interaction,
         current: str) -> list[app_commands.Choice[str]]:
-    """Offer the installed games by name and slug."""
-    return choices.game_choices(current)
+    """Offer the games this server has enabled."""
+    if interaction.guild is None:
+        return []
+    guild = await db.guild_row_for(interaction)
+    slugs = await db.run_db(guild_games.available_slugs, guild)
+    return choices.game_choices(current, slugs)
 
 
 async def match_autocomplete(
@@ -123,15 +125,17 @@ class MatchCog(commands.Cog):
             return
         try:
             guild = await db.guild_for(interaction)
-            target = await _target_channel(self.bot, interaction, guild,
-                                           channel)
+            definition = await db.run_db(choices.resolve_game, game, guild)
+            settings = await db.run_db(guild_games.game_settings, guild,
+                                       definition.slug)
+            target = await _target_channel(self.bot, interaction, channel,
+                                           settings.channel_id)
             if target is None:
                 await replies.reply(interaction, content=str(
                     _('I cannot open a match in that channel.')))
                 return
-            role = _ping_role(interaction, guild, ping)
+            role = _ping_role(interaction, settings.ping_role_id, ping)
             player = await db.player_for(interaction.user)
-            definition = choices.resolve_game(game)
             match = await db.run_db(
                 matches.create_match, guild=guild,
                 channel_id=target.id,

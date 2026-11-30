@@ -118,6 +118,37 @@ class Match(models.Model):
         return f'{self.slug} #{self.pk}'
 
 
+class GuildGame(models.Model):
+    """One game's availability and default overrides within a server."""
+
+    guild = models.ForeignKey('core.Guild', on_delete=models.CASCADE,
+                              related_name='games', verbose_name=_('guild'))
+    slug = models.CharField(_('game'), max_length=GAME_SLUG_MAX_LENGTH)
+    enabled = models.BooleanField(_('available'), default=False)
+    default_channel_id = models.BigIntegerField(
+        _('default channel ID'), blank=True, null=True, default=None)
+    default_ping_role_id = models.BigIntegerField(
+        _('default ping role ID'), blank=True, null=True, default=None)
+    thread_enabled = models.BooleanField(
+        _('threads enabled'), blank=True, null=True, default=None,
+        help_text=_('Override the server thread default for this game.'))
+    public_display = models.BooleanField(
+        _('public display'), blank=True, null=True, default=None,
+        help_text=_('Override the server public display for this game.'))
+
+    class Meta:
+        verbose_name = _('server game')
+        verbose_name_plural = _('server games')
+        ordering = ('slug',)
+        constraints = [
+            models.UniqueConstraint(fields=('guild', 'slug'),
+                                    name='unique_guild_game'),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.slug} in {self.guild}'
+
+
 class Seat(models.Model):
     """One place at a table; ``player`` is empty until claimed."""
 

@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from guardian.admin import GuardedModelAdmin
 
 from .models import Guild, Player
+from games.models import GuildGame
 
 
 @admin.register(Player)
@@ -41,3 +42,14 @@ class GuildAdmin(GuardedModelAdmin):
     list_filter = ('public_display', 'thread_enabled')
     search_fields = ('name', 'discord_id')
     readonly_fields = ('created_at',)
+
+
+@admin.register(GuildGame)
+class GuildGameAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
+    """The games a server makes available and their default overrides."""
+
+    list_display = ('guild', 'slug', 'enabled', 'default_channel_id',
+                    'default_ping_role_id', 'thread_enabled',
+                    'public_display')
+    list_filter = ('enabled', 'thread_enabled', 'public_display')
+    search_fields = ('slug', 'guild__name')

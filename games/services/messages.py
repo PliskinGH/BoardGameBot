@@ -3,12 +3,12 @@
 from django.utils.translation import gettext_lazy as _
 
 from bgb_engine.base import IllegalAction
-from games.services.errors import (AlreadySeated, MatchClosed, MatchFull,
-                                   NoMatch, NotAdmin, NotASeat, NotHost,
-                                   NothingToUndo, NotYourAction,
-                                   RulesUpgradeUnavailable, SeatsOpen,
-                                   StaleMatch, StaleRules, ThreadOccupied,
-                                   UndoForbidden, UnknownGame)
+from games.services.errors import (AlreadySeated, GameUnavailable,
+                                   MatchClosed, MatchFull, NoMatch, NotAdmin,
+                                   NotASeat, NotHost, NothingToUndo,
+                                   NotYourAction, RulesUpgradeUnavailable,
+                                   SeatsOpen, StaleMatch, StaleRules,
+                                   ThreadOccupied, UndoForbidden, UnknownGame)
 
 
 def refusal_text(error: Exception) -> str:
@@ -17,6 +17,8 @@ def refusal_text(error: Exception) -> str:
         return str(error)
     if isinstance(error, UnknownGame):
         return str(_('That game is not installed.'))
+    if isinstance(error, GameUnavailable):
+        return str(_('That game is not available in this server.'))
     if isinstance(error, MatchClosed):
         return str(_('This match is not open for that.'))
     if isinstance(error, MatchFull):

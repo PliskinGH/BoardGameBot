@@ -3,7 +3,7 @@
 
 {% block meta %}
 {% translate "Server settings" as page_title %}
-{% translate "Default channel, ping role and game threads for this server." as description %}
+{% translate "Available games and server defaults for this server." as description %}
 {% include 'core/meta.html' with page_title=page_title description=description site_title=site_title %}
 {% endblock %}
 
@@ -27,6 +27,28 @@
   {% endif %}
 </p>
 {% endif %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <h2 class="h6 card-title">{% translate "Available games" %}</h2>
+    <p class="card-text text-body-secondary">
+      {% translate "No game is available until a manager enables it here." %}
+    </p>
+    {% crispy game_form %}
+    <ul class="list-group mt-3">
+      {% for game in games %}
+      <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+        <span>
+          {{ game.name }}
+          {% if game.available %}<span class="badge text-bg-success">{% translate "Available" %}</span>{% else %}<span class="badge text-bg-secondary">{% translate "Disabled" %}</span>{% endif %}
+          {% if game.public %}<span class="badge text-bg-info">{% translate "Public" %}</span>{% endif %}
+        </span>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ game.settings_url }}">{% translate "Settings" %}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
 
 <div class="row g-4">
   <div class="col-lg-6">
@@ -83,6 +105,17 @@
         {% crispy thread_form %}
       </div>
     </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 card-title">{% translate "Public display" %}</h2>
+        <p class="card-text text-body-secondary">
+          {% translate "Show new matches to visitors who are not logged in. A game may override this." %}
+        </p>
+        {% crispy public_form %}
+      </div>
+    </div>
   </div>
 </div>
+
 {% endblock %}

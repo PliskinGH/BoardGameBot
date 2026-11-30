@@ -19,11 +19,16 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from . import discord_api
-from .forms import ChannelForm, PingRoleForm, ThreadForm, form_errors
+from .forms import (ChannelForm, GameSelectionForm, PingRoleForm,
+                    PublicDisplayForm, PublicDisplayOverrideForm, ThreadForm,
+                    ThreadOverrideForm, form_errors)
 from .services import guilds as guild_settings
 from .services import permissions
 from .constants import OAUTH_STATE_BYTES
 from .models import Guild, Player
+from games import registry
+from games.models import GuildGame
+from games.services import guild_games
 
 
 def _safe_next(request: HttpRequest, url: str) -> bool:
@@ -157,6 +162,23 @@ class GuildSettingsView(GuildSettingsAccessMixin, TemplateView):
                            _('Discord could not be reached; try again.'))
             gone = True
         guild = self.guild
+        definitions = registry.available()
+        available = set(guild_games.available_slugs(guild))
+        rows = {row.slug: row
+                for row in GuildGame.objects.filter(guild=guild)}
+        games = []
+        for slug, definition in definitions.items():
+            row = rows.get(slug)
+            public = (row.public_display
+                      if row is not None and row.public_display is not None
+                      else guild.public_display)
+            games.append({
+                'slug': slug, 'name': definition.name,
+                'available': slug in available, 'public': public,
+                'settings_url': reverse(
+                    'core:guild_game_settings',
+                    args=[self.discord_guild_id, slug]),
+            })
         context.update(
             guild=guild,
             bot_gone=gone,
@@ -175,6 +197,17 @@ class GuildSettingsView(GuildSettingsAccessMixin, TemplateView):
             thread_form=ThreadForm(
                 initial={'enabled': guild.thread_enabled},
                 action=reverse('core:guild_setting_thread',
+                               args=[self.discord_guild_id])),
+            games=games,
+            game_form=GameSelectionForm(
+                choices=[(slug, f'{definition.name} ({slug})')
+                         for slug, definition in definitions.items()],
+                initial={'games': sorted(available)},
+                action=reverse('core:guild_setting_games',
+                               args=[self.discord_guild_id])),
+            public_form=PublicDisplayForm(
+                initial={'enabled': guild.public_display},
+                action=reverse('core:guild_setting_public',
                                args=[self.discord_guild_id])))
         return context
 
@@ -267,4 +300,232 @@ class GuildThreadSettingView(GuildSettingAction):
         guild_settings.set_thread_enabled(
             self.guild, bool(form.cleaned_data['enabled']), self.player)
         messages.success(request, _('The thread default is updated.'))
+        return self.back()
+
+
+class GuildPublicSettingView(GuildSettingAction):
+    """Show or hide new matches from visitors who are not logged in."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        form = PublicDisplayForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, form_errors(form))
+            return self.back()
+        guild_settings.set_public_display(
+            self.guild, bool(form.cleaned_data['enabled']), self.player)
+        messages.success(request, _('The public display default is updated.'))
+        return self.back()
+
+
+class GuildGameSelectionView(GuildSettingAction):
+    """Choose which installed games this server makes available."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        definitions = registry.available()
+        form = GameSelectionForm(
+            request.POST,
+            choices=[(slug, f'{definition.name} ({slug})')
+                     for slug, definition in definitions.items()])
+        if not form.is_valid():
+            messages.error(request, form_errors(form))
+            return self.back()
+        guild_games.set_selection(self.guild, form.cleaned_data['games'])
+        messages.success(request, _('The available games are updated.'))
+        return self.back()
+
+
+class GuildGameAccessMixin(GuildSettingsAccessMixin):
+    """Resolve and authorize the game of a per-game settings request."""
+
+    slug: str
+
+    def dispatch(self, request: HttpRequest, *args: Any,
+                 **kwargs: Any) -> HttpResponseBase:
+        self.slug = kwargs['slug']
+        try:
+            registry.get(self.slug)
+        except LookupError as error:
+            raise Http404(_('This game is not installed.')) from error
+        return super().dispatch(request, *args, **kwargs)
+
+    def back(self) -> HttpResponseBase:
+        return redirect('core:guild_game_settings',
+                        discord_guild_id=self.discord_guild_id,
+                        slug=self.slug)
+
+    def row(self) -> GuildGame | None:
+        """Return the override row of this game, when one exists."""
+        return GuildGame.objects.filter(
+            guild=self.guild, slug=self.slug).first()
+
+
+class GuildGameSettingsView(GuildGameAccessMixin, TemplateView):
+    """Manage the defaults one game uses in one server."""
+
+    template_name = 'core/guild_game_settings.html'
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        channels = roles = None
+        gone = False
+        try:
+            channels = discord_api.fetch_bot_channels(self.discord_guild_id)
+            roles = discord_api.fetch_bot_roles(self.discord_guild_id)
+        except discord_api.BotNotInServer:
+            gone = True
+        except requests.RequestException:
+            messages.error(self.request,
+                           _('Discord could not be reached; try again.'))
+            gone = True
+        guild = self.guild
+        row = self.row()
+        settings = guild_games.game_settings(guild, self.slug)
+        thread = ('' if row is None or row.thread_enabled is None
+                  else ('on' if row.thread_enabled else 'off'))
+        public = ('' if row is None or row.public_display is None
+                  else ('on' if row.public_display else 'off'))
+        context.update(
+            guild=guild, game=registry.get(self.slug), slug=self.slug,
+            bot_gone=gone,
+            invite_url=(discord_api.invite_url(self.discord_guild_id)
+                        if gone else ''),
+            channel=_choice_label(channels, settings.channel_id, '#'),
+            ping_role=_choice_label(roles, settings.ping_role_id, '@'),
+            channel_form=ChannelForm(
+                options=channels,
+                current=(row.default_channel_id if row is not None else None),
+                empty_label=str(_('Use server default')),
+                action=reverse('core:guild_game_setting_channel',
+                               args=[self.discord_guild_id, self.slug])),
+            ping_form=PingRoleForm(
+                options=roles,
+                current=(row.default_ping_role_id
+                         if row is not None else None),
+                empty_label=str(_('Use server default')),
+                action=reverse('core:guild_game_setting_ping',
+                               args=[self.discord_guild_id, self.slug])),
+            thread_form=ThreadOverrideForm(
+                initial={'enabled': thread},
+                action=reverse('core:guild_game_setting_thread',
+                               args=[self.discord_guild_id, self.slug])),
+            public_form=PublicDisplayOverrideForm(
+                initial={'enabled': public},
+                action=reverse('core:guild_game_setting_public',
+                               args=[self.discord_guild_id, self.slug])),
+            reset_url=reverse('core:guild_game_setting_reset',
+                              args=[self.discord_guild_id, self.slug]))
+        return context
+
+
+class GuildGameSettingAction(GuildGameAccessMixin, View):
+    """Shared redirect for the per-game settings actions."""
+
+    http_method_names = ['post', 'options']
+
+    def options(self, request: HttpRequest, *args: Any,
+                **kwargs: Any) -> HttpResponseBase:
+        response = super().options(request, *args, **kwargs)
+        response['Allow'] = 'POST, OPTIONS'
+        return response
+
+
+class GuildGameChannelSettingView(GuildGameSettingAction):
+    """Set or clear one game's channel."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        row = self.row()
+        if request.POST.get('action') == 'clear':
+            guild_games.set_channel(self.guild, self.slug, None)
+            messages.success(request, _('The game uses the server channel.'))
+            return self.back()
+        try:
+            options = discord_api.fetch_bot_channels(self.discord_guild_id)
+        except (discord_api.BotNotInServer, requests.RequestException):
+            messages.error(request, _('The bot cannot list the channels.'))
+            return self.back()
+        form = ChannelForm(
+            request.POST, options=options,
+            current=(row.default_channel_id if row is not None else None),
+            empty_label=str(_('Use server default')))
+        if not form.is_valid():
+            messages.error(request, form_errors(form))
+            return self.back()
+        channel_id = form.cleaned_data['channel_id']
+        guild_games.set_channel(
+            self.guild, self.slug, int(channel_id) if channel_id else None)
+        messages.success(request, _('The game channel is updated.'))
+        return self.back()
+
+
+class GuildGamePingSettingView(GuildGameSettingAction):
+    """Set or clear one game's ping role."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        row = self.row()
+        if request.POST.get('action') == 'clear':
+            guild_games.set_ping(self.guild, self.slug, None)
+            messages.success(request, _('The game uses the server ping role.'))
+            return self.back()
+        try:
+            options = discord_api.fetch_bot_roles(self.discord_guild_id)
+        except (discord_api.BotNotInServer, requests.RequestException):
+            messages.error(request, _('The bot cannot list the roles.'))
+            return self.back()
+        form = PingRoleForm(
+            request.POST, options=options,
+            current=(row.default_ping_role_id if row is not None else None),
+            empty_label=str(_('Use server default')))
+        if not form.is_valid():
+            messages.error(request, form_errors(form))
+            return self.back()
+        role_id = form.cleaned_data['role_id']
+        guild_games.set_ping(
+            self.guild, self.slug, int(role_id) if role_id else None)
+        messages.success(request, _('The game ping role is updated.'))
+        return self.back()
+
+
+class GuildGameThreadSettingView(GuildGameSettingAction):
+    """Set or clear one game's thread override."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        form = ThreadOverrideForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, form_errors(form))
+            return self.back()
+        value = {'': None, 'on': True, 'off': False}[
+            form.cleaned_data['enabled']]
+        guild_games.set_thread(self.guild, self.slug, value)
+        messages.success(request, _('The game thread default is updated.'))
+        return self.back()
+
+
+class GuildGamePublicSettingView(GuildGameSettingAction):
+    """Set or clear one game's public display override."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        form = PublicDisplayOverrideForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, form_errors(form))
+            return self.back()
+        value = {'': None, 'on': True, 'off': False}[
+            form.cleaned_data['enabled']]
+        guild_games.set_public_display(self.guild, self.slug, value)
+        messages.success(request, _('The game public display is updated.'))
+        return self.back()
+
+
+class GuildGameResetView(GuildGameSettingAction):
+    """Delete one game's overrides, restoring the server defaults."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        guild_games.clear_override(self.guild, self.slug)
+        messages.success(request, _('The game is back to the server default.'))
         return self.back()

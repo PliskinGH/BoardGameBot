@@ -10,6 +10,7 @@ from bgb_engine.base import Param, RenderModel
 from games.models import Action, Match, MatchStatus
 from games.services.contexts import definition_for
 from games.services.errors import UnknownGame
+from games.services.guild_games import game_settings
 from games.services.log import WEB_LIMIT
 from games.services.matches import match_title
 from games.services.permissions import may_manage
@@ -40,6 +41,11 @@ def game_name(match: Match) -> str:
         return definition_for(match).name
     except UnknownGame:
         return match.slug
+
+
+def public_display(match: Match) -> bool:
+    """Return whether the match's server makes it visible to visitors."""
+    return game_settings(match.guild, match.slug).public_display
 
 
 def state_context(match: Match, player: Player | None,

@@ -7,7 +7,7 @@ import discord
 from discord.ext import commands
 
 from games.models import Match, MatchStatus, OutboxMessage
-from games.services import matches, outbox
+from games.services import guild_games, matches, outbox
 from games.services.contexts import definition_for
 from games.services.log import BOARD_LIMIT, entries as log_entries
 from games.services.projections import render_model, summary
@@ -103,8 +103,11 @@ async def _refresh_board_spectator(bot: commands.Bot, match: Match,
 async def _ensure_thread(bot: commands.Bot, match: Match) -> None:
     """Create the setup thread under the channel join post when enabled."""
     message_id = match.message_id or match.board_message_id
-    if (match.status != MatchStatus.SETUP or match.thread_id
-            or not match.guild.thread_enabled or not message_id):
+    if match.status != MatchStatus.SETUP or match.thread_id or not message_id:
+        return
+    settings = await db.run_db(guild_games.game_settings, match.guild,
+                               match.slug)
+    if not settings.thread_enabled:
         return
     try:
         thread = await discord_api.create_thread_from_message(

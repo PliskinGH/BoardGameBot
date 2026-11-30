@@ -79,3 +79,12 @@ def set_thread_enabled(guild: Guild, enabled: bool,
     guild.thread_enabled = enabled
     guild.save(update_fields=['thread_enabled'])
     return guild
+
+
+def set_public_display(guild: Guild, enabled: bool,
+                       player: Player) -> Guild:
+    """Store whether new matches are served to visitors not logged in."""
+    require_manager(guild, player)
+    guild.public_display = enabled
+    guild.save(update_fields=['public_display'])
+    return guild

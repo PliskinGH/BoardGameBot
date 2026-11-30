@@ -72,6 +72,14 @@ async def guild_for(interaction: Interaction) -> Guild:
     return row
 
 
+async def guild_row_for(interaction: Interaction) -> Guild:
+    """Return the guild row without seeding the caller's permission."""
+    guild = interaction.guild
+    if guild is None:
+        raise ValueError('That command works in a server only.')
+    return await run_db(guild_row, guild)
+
+
 async def player_for(user: Member | User) -> Player:
     """Return the player row behind a Discord user, creating it when missing."""
     return await run_db(Player.objects.from_discord,

@@ -8,6 +8,7 @@ from django.urls import reverse
 from core import discord_api
 from core.models import Guild, Player
 from core.services import permissions
+from games.models import GuildGame
 from tests.support import NoNetworkMixin
 
 
@@ -161,3 +162,68 @@ class GuildSettingsTests(NoNetworkMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'no longer in this server')
         self.assertContains(response, 'Invite the bot')
+
+    def test_the_games_are_disabled_by_default(self):
+        with mock.patch.object(
+                discord_api, 'fetch_bot_channels', return_value=[]), \
+                mock.patch.object(discord_api, 'fetch_bot_roles',
+                                  return_value=[]):
+            response = self.client.get(
+                reverse('core:guild_settings', args=[7]))
+
+        self.assertContains(response, 'No game is available')
+        self.assertContains(response, 'Disabled')
+
+    def test_a_game_can_be_enabled_from_the_settings_page(self):
+        response = self.client.post(
+            reverse('core:guild_setting_games', args=[7]),
+            {'games': ['card-sample-game']})
+
+        self.assertRedirects(
+            response, reverse('core:guild_settings', args=[7]),
+            fetch_redirect_response=False)
+        self.assertTrue(GuildGame.objects.get(
+            guild=self.guild, slug='card-sample-game').enabled)
+
+    def test_the_guild_public_display_can_be_set(self):
+        self.client.post(
+            reverse('core:guild_setting_public', args=[7]),
+            {'enabled': 'on'})
+
+        self.guild.refresh_from_db()
+        self.assertTrue(self.guild.public_display)
+
+    def test_a_game_settings_page_can_set_a_channel(self):
+        with mock.patch.object(
+                discord_api, 'fetch_bot_channels',
+                return_value=[{'id': 200, 'label': '#games'}]), \
+                mock.patch.object(discord_api, 'fetch_bot_roles',
+                                  return_value=[]):
+            response = self.client.get(
+                reverse('core:guild_game_settings',
+                        args=[7, 'card-sample-game']))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Card Sample Game')
+
+        with mock.patch.object(
+                discord_api, 'fetch_bot_channels',
+                return_value=[{'id': 200, 'label': '#games'}]):
+            self.client.post(
+                reverse('core:guild_game_setting_channel',
+                        args=[7, 'card-sample-game']),
+                {'channel_id': '200'})
+
+        row = GuildGame.objects.get(guild=self.guild,
+                                    slug='card-sample-game')
+        self.assertEqual(row.default_channel_id, 200)
+
+    def test_a_game_public_override_can_be_set(self):
+        self.client.post(
+            reverse('core:guild_game_setting_public',
+                    args=[7, 'card-sample-game']),
+            {'enabled': 'on'})
+
+        row = GuildGame.objects.get(guild=self.guild,
+                                    slug='card-sample-game')
+        self.assertTrue(row.public_display)

@@ -10,6 +10,7 @@ from django.urls import reverse
 from board import queries
 from core import discord_api
 from core.services import permissions
+from games.models import GuildGame
 from games.services import actions, matches
 from tests.factories import (make_guild, make_player, play_first,
                              started_match)
@@ -57,6 +58,16 @@ class MatchAccessTests(TestCase):
     def test_a_public_server_shows_its_match_to_a_visitor(self):
         self.match.guild.public_display = True
         self.match.guild.save(update_fields=['public_display'])
+
+        response = self.client.get(match_url(self.match))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Public view')
+
+    def test_a_game_override_shows_its_match_to_a_visitor(self):
+        GuildGame.objects.create(guild=self.match.guild,
+                                 slug=self.match.slug, enabled=True,
+                                 public_display=True)
 
         response = self.client.get(match_url(self.match))
 

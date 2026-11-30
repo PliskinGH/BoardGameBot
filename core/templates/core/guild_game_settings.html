@@ -1,0 +1,108 @@
+{% extends 'core/base.html' %}
+{% load i18n crispy_forms_tags %}
+
+{% block meta %}
+{% translate "Game settings" as page_title %}
+{% blocktranslate asvar description with game=game.name %}Defaults for {{ game }} in this server.{% endblocktranslate %}
+{% include 'core/meta.html' with page_title=page_title description=description site_title=site_title %}
+{% endblock %}
+
+{% block media_css %}{{ channel_form.media }}{% endblock %}
+
+{% block content %}
+<nav aria-label="{% translate 'Breadcrumb' %}">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'board:index' %}">{% translate "Your matches" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'core:guild_settings' guild.discord_id %}">{{ guild.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ game.name }}</li>
+  </ol>
+</nav>
+
+<h1 class="h4 mb-3">{{ game.name }} <span class="text-body-secondary">{% translate "settings" %}</span></h1>
+
+{% if bot_gone %}
+<p class="alert alert-danger">
+  {% translate "The bot is no longer in this server." %}
+  {% if invite_url %}
+  <a class="btn btn-sm btn-outline-primary" href="{{ invite_url }}">{% translate "Invite the bot" %}</a>
+  {% endif %}
+</p>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 card-title">{% translate "Where new matches are played" %}</h2>
+        {% if channel %}
+        <p class="card-text">{% blocktranslate %}Default channel: {{ channel }}{% endblocktranslate %}</p>
+        {% else %}
+        <p class="card-text text-body-secondary">
+          {% translate "No channel is configured. New matches use the channel their host creates them from." %}
+        </p>
+        {% endif %}
+        {% crispy channel_form %}
+        <form method="post" action="{% url 'core:guild_game_setting_channel' guild.discord_id slug %}" class="mt-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="clear">
+          <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Use the server channel" %}</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 card-title">{% translate "The role pinged when a match opens" %}</h2>
+        {% if ping_role %}
+        <p class="card-text">{% blocktranslate %}Default ping: {{ ping_role }}{% endblocktranslate %}</p>
+        {% else %}
+        <p class="card-text text-body-secondary">
+          {% translate "No ping role is configured. New matches ping no role by default." %}
+        </p>
+        {% endif %}
+        {% crispy ping_form %}
+        <form method="post" action="{% url 'core:guild_game_setting_ping' guild.discord_id slug %}" class="mt-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="clear">
+          <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Use the server ping role" %}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 card-title">{% translate "Game threads" %}</h2>
+        <p class="card-text text-body-secondary">
+          {% translate "A thread is created under the channel join post. It is used after the match starts." %}
+        </p>
+        {% crispy thread_form %}
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 card-title">{% translate "Public display" %}</h2>
+        <p class="card-text text-body-secondary">
+          {% translate "Show new matches to visitors who are not logged in." %}
+        </p>
+        {% crispy public_form %}
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 card-title">{% translate "Reset" %}</h2>
+        <p class="card-text text-body-secondary">
+          {% translate "Delete this game's overrides and use the server defaults again." %}
+        </p>
+        <form method="post" action="{% url 'core:guild_game_setting_reset' guild.discord_id slug %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-secondary btn-sm" type="submit">{% translate "Use the server defaults" %}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

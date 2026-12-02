@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
-from ..base import Context, CounterView, PendingView, SeatView
+from ..base import (CellView, Context, CounterView, GridView, PendingView,
+                    SeatView, TokenView)
+from ..primitives.track import Track
 
 
 class ViewBuilder:
@@ -43,3 +45,19 @@ class ViewBuilder:
     @staticmethod
     def status(text: str) -> str:
         return text
+
+    @staticmethod
+    def track_view(track: Track, labels: Sequence[str] | None = None,
+                   kind: str = 'track') -> GridView:
+        """Render a track as a single row of cells, marking the cursor."""
+        cells = []
+        for index, token in enumerate(track.slots):
+            label = (labels[index] if labels is not None and index < len(labels)
+                     else str(index + 1))
+            cell_kind = f'{kind}-cursor' if index == track.cursor else kind
+            tokens: tuple[TokenView, ...] = (
+                (TokenView(node=str(index), label=token),)
+                if token is not None else ())
+            cells.append(CellView(column=index, row=0, label=label,
+                                  kind=cell_kind, tokens=tokens))
+        return GridView(columns=len(track.slots), rows=1, cells=tuple(cells))

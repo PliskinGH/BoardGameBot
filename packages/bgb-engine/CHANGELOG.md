@@ -1,5 +1,11 @@
 # BoardGameBot Engine Changelog
 
+## 0.2.1
+
+- `Track` primitive: ordered slots with a cursor, wrap count, `advance`/`flip`/`place`/`at`/`clear` and JSON round-trip.
+- `ranked`, `leaders` and `is_strict_leader` majority helpers.
+- `ViewBuilder.track_view` renders a track as a single-row `GridView`.
+
 ## 0.2.0
 
 - Abstract base game: `AbstractGame`, the `RulesPack` manifest loader, `DeckManager`, `FlowController`, `PromptManager`, `ReactionEngine`, `ViewBuilder` and the handler protocols.

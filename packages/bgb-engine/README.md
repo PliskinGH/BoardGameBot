@@ -10,7 +10,7 @@ It has no Django, Discord or web dependency.
 - Turn-based play with pending choices and out-of-turn reactions.
 - Public, hidden and per-seat private state.
 - Deterministic seeded replay.
-- Cards, zones, counters and turn order.
+- Cards, zones, counters, tracks, majority ranking and turn order.
 - An abstract base game (`AbstractGame`, `RulesPack`, deck/flow/prompt/reaction/view services) that provides the generic loops.
 - Named handler registries and event dispatch for game-specific abilities.
 - Grid boards, including hex and polygon cells with edge paths.
@@ -107,8 +107,8 @@ class MyGame(AbstractGame):
 The framework provides `DeckManager` (seeded draw, reshuffle and hand limits),
 `FlowController` (phases, seat rotation and the `match_over` outbox),
 `PromptManager` (pending choices), `ReactionEngine` (reaction windows) and
-`ViewBuilder` (seat, counter and pending views). The reference games are the
-worked examples.
+`ViewBuilder` (seat, counter, pending and track views). The reference games are
+the worked examples.
 
 `RulesPack` is the default data loader: a `data/` directory with a `rules.json`
 manifest (`players`, `phases`, `decks`, `abilities`, `board`, `scoring`,

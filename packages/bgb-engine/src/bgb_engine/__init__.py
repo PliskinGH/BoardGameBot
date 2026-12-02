@@ -15,14 +15,16 @@ from .primitives.counters import Counters
 from .primitives.graph import BoardGraph
 from .primitives.grid import BoardGrid
 from .primitives.handlers import EventDispatcher, HandlerRegistry
+from .primitives.majority import is_strict_leader, leaders, ranked
 from .primitives.pending import for_seat, is_legal
 from .primitives.phases import PhaseMachine
 from .primitives.projection import hand_view
 from .primitives.rng import rng_for
+from .primitives.track import Track
 from .primitives.turn import TurnOrder
 from .primitives.zones import Card, extract, find, shuffled, take
 
-__version__ = '0.2.0'
+__version__ = '0.2.1'
 
 __all__ = [
     'Action',
@@ -69,6 +71,7 @@ __all__ = [
     'SeatView',
     'Setup',
     'TokenView',
+    'Track',
     'Transition',
     'TurnOrder',
     'UpgradableRules',
@@ -79,6 +82,9 @@ __all__ = [
     'for_seat',
     'hand_view',
     'is_legal',
+    'is_strict_leader',
+    'leaders',
+    'ranked',
     'rng_for',
     'shuffled',
     'take',

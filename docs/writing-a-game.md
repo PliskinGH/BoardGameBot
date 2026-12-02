@@ -324,6 +324,10 @@ Use `ZoneView` and `CardView` for hands and other card piles. `SeatView` carries
 public seat labels, active state and counters. `CounterView` carries a named
 counter across seats.
 
+`ViewBuilder.track_view` renders a `Track` (ordered slots with a cursor and wrap
+count) as a single-row `GridView`; use it for score tracks, sun paths, age
+tracks or rondels.
+
 `SeatView.label` is the seat name both the web page and Discord display. The
 game chooses it: a player name, a faction, a team or another convention.
 

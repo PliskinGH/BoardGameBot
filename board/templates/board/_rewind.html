@@ -1,0 +1,31 @@
+{% load i18n %}
+<div class="card">
+  <div class="card-header">{% translate "Match controls" %}</div>
+  <div class="card-body">
+    <h3 class="h6 card-title">{% translate "Rewind" %}</h3>
+    <form method="post"
+          action="{% url 'board:match_rewind' match.guild.discord_id match.pk %}"
+          class="match-action">
+      {% csrf_token %}
+      <select class="form-select mb-2" name="target_position">
+        {% for position, label in rewind_steps %}
+        <option value="{{ position }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if may_manage %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="force"
+               id="rewind-force">
+        <label class="form-check-label" for="rewind-force">
+          {% translate "Force (host or manager)" %}
+        </label>
+      </div>
+      <input type="text" name="reason" class="form-control mb-2"
+             placeholder="{% translate 'Reason' %}">
+      {% endif %}
+      <button type="submit" class="btn btn-secondary btn-sm">
+        {% translate "Rewind" %}
+      </button>
+    </form>
+  </div>
+</div>

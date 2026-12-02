@@ -153,6 +153,31 @@ class MatchPageTests(TestCase):
         self.assertContains(response, self.players[0].display_name)
         self.assertContains(response, self.players[1].display_name)
 
+    def test_the_layout_has_side_and_flow_columns(self):
+        response = self.client.get(match_url(self.match))
+
+        content = response.content.decode()
+        self.assertIn('data-board-layout', content)
+        self.assertIn('<div class="match-side" data-side-column></div>', content)
+        self.assertIn('data-flow-column', content)
+        self.assertLess(content.index('data-board-column'),
+                        content.index('data-side-column'))
+
+    def test_the_moves_undo_and_rewind_blocks_come_before_seats(self):
+        match = play_first(self.match, self.players[0])
+
+        content = self.client.get(match_url(match)).content.decode()
+
+        self.assertLess(content.index('Your actions'), content.index('Undo'))
+        self.assertLess(content.index('Undo'), content.index('Rewind'))
+        self.assertLess(content.index('Rewind'), content.index('Seats'))
+
+    def test_the_layout_script_loads_after_realtime(self):
+        content = self.client.get(match_url(self.match)).content.decode()
+
+        self.assertLess(content.index('js/board-realtime.js'),
+                        content.index('js/board-layout.js'))
+
     def test_the_page_uses_server_display_names(self):
         seat = self.match.seats.get(position=0)
         seat.display_name = 'Wendy on this server'
@@ -300,6 +325,18 @@ class GridBoardTests(TestCase):
         content = response.content.decode()
         self.assertLess(content.index('bootstrap.bundle.min.js'),
                         content.index('js/board-grid.js'))
+
+    def test_the_board_and_blocks_share_the_layout(self):
+        match, players = started_match(slug='grid-sample-game')
+        self.client.force_login(players[0])
+
+        content = self.client.get(match_url(match)).content.decode()
+
+        self.assertIn('data-board-layout', content)
+        self.assertIn('class="board-grid', content)
+        self.assertIn('data-flow-column', content)
+        self.assertLess(content.index('data-board-column'),
+                        content.index('data-side-column'))
 
     def test_a_card_match_has_no_grid(self):
         match, players = started_match()

@@ -54,3 +54,58 @@
   display: block;
 }
 
+.match-layout {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.match-board,
+.match-side,
+.match-block {
+  min-width: 0;
+}
+
+.match-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.match-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@media (min-width: 576px) and (max-width: 767px) {
+  .match-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .match-flow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .match-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .match-board {
+    grid-column: 1;
+  }
+
+  .match-side {
+    grid-column: 2;
+  }
+
+  .match-flow {
+    grid-column: 1 / -1;
+  }
+}
+

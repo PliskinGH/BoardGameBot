@@ -1,8 +1,9 @@
 {% load i18n %}
 {% if seats %}
-<div class="card mb-3">
+<div class="card">
+  <div class="card-header">{% translate "Seats" %}</div>
   <div class="card-body">
-    <h2 class="h6">{% translate "Seats" %}</h2>
+    <h3 class="h6 card-title">{% translate "Players" %}</h3>
     <ul class="list-group list-group-flush">
       {% for seat in seats %}
       <li class="list-group-item d-flex justify-content-between align-items-center gap-2 px-0">

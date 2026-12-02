@@ -42,6 +42,7 @@ class ActionOption:
     label: str
     params: tuple[Param, ...] = ()
     group: str = ''
+    group_label: str = ''
     enabled: bool = True
     cost: dict[str, int] = field(default_factory=dict)
 

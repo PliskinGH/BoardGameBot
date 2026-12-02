@@ -8,11 +8,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 from bgb_engine.base import OutboxItem
+from bgb_engine.framework.constants import MATCH_OVER_OUTBOX
 from games.models import Match, OutboxMessage, OutboxStatus
 
 BOARD_UPDATE = 'board_update'
 MATCH_STARTED = 'match_started'
-MATCH_OVER = 'match_over'
+MATCH_OVER = MATCH_OVER_OUTBOX
 
 # How many posts a worker takes at once, and when it gives one up.
 OUTBOX_BATCH = 10

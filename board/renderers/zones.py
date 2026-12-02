@@ -9,6 +9,7 @@ def rows(model: RenderModel) -> list[dict[str, Any]]:
     """Return one row per zone, with its visible cards and hidden count."""
     return [{'kind': zone.kind,
              'label': zone.label,
+             'private': zone.private,
              'cards': [{'id': card.id, 'label': card.label,
                         'value': card.value, 'detail': card.detail}
                        for card in zone.cards],

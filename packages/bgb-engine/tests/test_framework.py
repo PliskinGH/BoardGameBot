@@ -288,5 +288,25 @@ class HandLimitTests(unittest.TestCase):
         self.assertIsNone(game.discard_pending(private, 0))
 
 
+class ReactionConstantsTests(unittest.TestCase):
+    def test_the_single_reaction_form_is_read(self):
+        engine = ReactionEngine(HandlerRegistry('reaction'))
+        self.assertEqual(
+            len(engine.reactions({'reaction': {'handler': 'x'}})), 1)
+        self.assertEqual(
+            len(engine.reactions({'reactions': [{'handler': 'x'}]})), 1)
+        self.assertEqual(engine.reactions({}), ())
+
+    def test_shared_constants_are_importable(self):
+        from bgb_engine.framework.constants import (HAND_KEY, ID_KEY,
+                                                    MATCH_OVER_OUTBOX,
+                                                    REACTION_KEY)
+
+        self.assertEqual(HAND_KEY, 'hand')
+        self.assertEqual(ID_KEY, 'id')
+        self.assertEqual(MATCH_OVER_OUTBOX, 'match_over')
+        self.assertEqual(REACTION_KEY, 'reaction')
+
+
 if __name__ == '__main__':
     unittest.main()

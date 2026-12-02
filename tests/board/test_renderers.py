@@ -8,9 +8,9 @@ from django.utils import translation
 
 from board.renderers import graph, grid, seats, standings, zones
 from games.services import log
-from bgb_engine.base import (CardView, CellView, GraphEdgeView, GraphNodeView,
-                             GraphView, GridEdgeView, GridView, RenderModel,
-                             SeatView, TokenView, ZoneView)
+from bgb_engine.base import (ActionOption, CardView, CellView, GraphEdgeView,
+                             GraphNodeView, GraphView, GridEdgeView, GridView,
+                             RenderModel, SeatView, TokenView, ZoneView)
 from games.services import undo
 from games.services.matches import close_match
 from tests.factories import play_first, started_match
@@ -516,17 +516,17 @@ class ZoneRowTests(SimpleTestCase):
             cards=(CardView(id='c1', label='3', value=3),)),))
 
         self.assertEqual(zones.rows(model), [{
-            'kind': 'hand', 'label': 'Your hand',
+            'kind': 'hand', 'label': 'Your hand', 'private': False,
             'cards': [{'id': 'c1', 'label': '3', 'value': 3,
                        'detail': ''}],
             'hidden_count': None}])
 
     def test_card_detail_reaches_the_tooltip(self):
-        html = render_to_string('board/_zones.html', {
-            'zones': zones.rows(RenderModel(zones=(ZoneView(
-                kind='hand', label='Your hand',
-                cards=(CardView(id='c1', label='Name',
-                                detail='Long text'),)),)))})
+        rows = zones.rows(RenderModel(zones=(ZoneView(
+            kind='hand', label='Your hand',
+            cards=(CardView(id='c1', label='Name',
+                            detail='Long text'),)),)))
+        html = render_to_string('board/_zones.html', {'zone': rows[0]})
 
         self.assertIn('zone-card-tooltip', html)
         self.assertIn('role="tooltip"', html)
@@ -640,3 +640,33 @@ class TranslatedFragmentTests(SimpleTestCase):
         self.assertIn('Seat 1', html)
         self.assertIn('Open', html)
         self.assertIn('Wendy', html)
+
+
+class MoveGroupTests(SimpleTestCase):
+    def test_the_moves_are_grouped_by_origin(self):
+        from types import SimpleNamespace
+
+        option = ActionOption(id='build', label='Build')
+        html = render_to_string('board/_moves.html', {
+            'action_forms': [{'option': option, 'params': []}],
+            'match': SimpleNamespace(pk=1,
+                                     guild=SimpleNamespace(discord_id=1)),
+            'version': 1})
+
+        self.assertIn('card-header', html)
+        self.assertIn('Your actions', html)
+        self.assertNotIn('card-title', html)
+
+    def test_a_card_group_is_titled_with_the_card_name(self):
+        from types import SimpleNamespace
+
+        option = ActionOption(id='card_action:x:y', label='Swap',
+                              group='x', group_label='Death Cap')
+        html = render_to_string('board/_moves.html', {
+            'action_forms': [{'option': option, 'params': []}],
+            'match': SimpleNamespace(pk=1,
+                                     guild=SimpleNamespace(discord_id=1)),
+            'version': 1})
+
+        self.assertIn('card-title', html)
+        self.assertIn('Death Cap', html)

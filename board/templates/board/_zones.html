@@ -1,31 +1,26 @@
 {% load i18n %}
-{% if zones %}
-<div class="row g-3 mb-3">
-  {% for zone in zones %}
-  <div class="col-md-4">
-    <div class="card h-100">
-      <div class="card-body">
-        <h2 class="h6 card-title">{{ zone.label }}</h2>
-        {% if zone.cards %}
-        <ul class="list-inline mb-1">
-          {% for card in zone.cards %}
-          <li class="list-inline-item">
-            <span class="zone-card" tabindex="0" aria-label="{{ card.label }}{% if card.detail %}: {{ card.detail }}{% endif %}">
-              <span class="badge text-bg-light border zone-card-label">{{ card.label }}</span>
-              {% if card.detail %}<span class="zone-card-tooltip" role="tooltip">{{ card.detail }}</span>{% endif %}
-            </span>
-          </li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-        {% if zone.hidden_count is not None %}
-        <p class="small text-body-secondary mb-0">{% blocktranslate count cards=zone.hidden_count %}{{ cards }} hidden{% plural %}{{ cards }} hidden{% endblocktranslate %}</p>
-        {% elif not zone.cards %}
-        <p class="small text-body-secondary mb-0">{% translate "Empty" %}</p>
-        {% endif %}
-      </div>
-    </div>
+<div class="card h-100">
+  <div class="card-header">
+    {% if zone.private %}{% translate "Private" %}{% else %}{% translate "Public" %}{% endif %}
   </div>
-  {% endfor %}
+  <div class="card-body">
+    <h3 class="h6 card-title">{{ zone.label }}</h3>
+    {% if zone.cards %}
+    <ul class="list-inline mb-1">
+      {% for card in zone.cards %}
+      <li class="list-inline-item">
+        <span class="zone-card" tabindex="0" aria-label="{{ card.label }}{% if card.detail %}: {{ card.detail }}{% endif %}">
+          <span class="badge text-bg-light border zone-card-label">{{ card.label }}</span>
+          {% if card.detail %}<span class="zone-card-tooltip" role="tooltip">{{ card.detail }}</span>{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if zone.hidden_count is not None %}
+    <p class="small text-body-secondary mb-0">{% blocktranslate count cards=zone.hidden_count %}{{ cards }} hidden{% plural %}{{ cards }} hidden{% endblocktranslate %}</p>
+    {% elif not zone.cards %}
+    <p class="small text-body-secondary mb-0">{% translate "Empty" %}</p>
+    {% endif %}
+  </div>
 </div>
-{% endif %}

@@ -1,0 +1,49 @@
+{% load i18n %}
+{% regroup action_forms by option.group as action_groups %}
+{% for action_group in action_groups %}
+<div class="card match-block" data-block>
+  <div class="card-header">{% translate "Your actions" %}</div>
+  <div class="card-body">
+    {% with group_label=action_group.list.0.option.group_label %}
+    {% if group_label %}
+    <h3 class="h6 card-title">{{ group_label }}</h3>
+    {% endif %}
+    {% endwith %}
+    {% for form in action_group.list %}
+    <form method="post"
+          action="{% url 'board:match_act' match.guild.discord_id match.pk %}"
+          class="match-action mb-2">
+      {% csrf_token %}
+      <input type="hidden" name="action_id" value="{{ form.option.id }}">
+      <input type="hidden" name="version" value="{{ version }}">
+      {% for field in form.params %}
+      <div class="mb-2">
+        <label class="form-label" for="act-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">
+          {{ field.param.label }}
+        </label>
+        <select class="form-select"
+                id="act-{{ forloop.parentloop.counter }}-{{ forloop.counter }}"
+                name="{{ field.param.key }}">
+          {% for value, label in field.choices %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary btn-sm">
+        {{ form.option.label }}
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+{% empty %}
+<div class="card match-block" data-block>
+  <div class="card-header">{% translate "Your actions" %}</div>
+  <div class="card-body">
+    <p class="small text-body-secondary mb-0">
+      {% translate "It is not your turn." %}
+    </p>
+  </div>
+</div>
+{% endfor %}

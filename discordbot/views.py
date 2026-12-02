@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 def panel_token(match: Match, model: RenderModel,
                 position: int | None) -> str:
     """Return a short fingerprint of the panel this player would see."""
-    payload = [(option.id, option.enabled,
+    payload = [(option.id, option.group, option.group_label, option.enabled,
                 [(param.key, param.kind,
                   tuple(str(value) for value in param.options),
                   tuple(param.labels))
@@ -701,7 +701,13 @@ def panel_view(match: Match, model: RenderModel,
     lines = [str(_('Status: %(status)s') % {'status': model.status})]
     view.add_item(discord.ui.TextDisplay(
         embeds.clip('\n'.join(lines), LAYOUT_TEXT_LIMIT)))
+    previous_group = None
     for index, option in enumerate(model.actions[:MAX_ACTIONS]):
+        if option.group != previous_group:
+            if option.group_label:
+                view.add_item(discord.ui.TextDisplay(
+                    f'**{embeds.clip(option.group_label, ACTION_LABEL_LIMIT)}**'))
+            previous_group = option.group
         if not option.params:
             view.add_item(discord.ui.ActionRow(
                 MatchActionButton(match.pk, token, nonce, index,

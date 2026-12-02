@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from core.models import Guild, Player
 from bgb_engine.base import OutboxItem
+from bgb_engine.framework.constants import MATCH_OVER_OUTBOX
 from games.models import (Action, ActionSnapshot, Match, MatchStatus, Seat,
                           UndoPolicy)
 from . import notifier
@@ -234,7 +235,7 @@ def close_match(match_id: int, actor: Player) -> Match:
         payload={}, result={})
     ActionSnapshot.objects.create(action=record, data=before)
     scores = definition_for(match).scores(context_for(match, seats))
-    enqueue(match, [OutboxItem(kind='match_over',
+    enqueue(match, [OutboxItem(kind=MATCH_OVER_OUTBOX,
                               payload={'scores': scores})])
     version = match.version
     transaction.on_commit(lambda: notifier.game_changed(match.pk, version))

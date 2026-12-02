@@ -192,6 +192,20 @@ class PanelTests(NoDiscordMixin, TransactionTestCase):
 
         self.assertEqual(select.item.placeholder, 'Play a card: Card')
 
+    def test_the_panel_groups_actions_by_origin(self):
+        model = RenderModel(
+            status='Playing.',
+            actions=(ActionOption(id='build', label='Build'),
+                     ActionOption(id='card_action:x:y', label='Swap',
+                                  group='x', group_label='Death Cap')))
+        view = views.panel_view(SimpleNamespace(pk=1, version=1), model,
+                                '0' * views.TOKEN_HEX_LENGTH, NONCE)
+        text = [item.content for item in view.walk_children()
+                if isinstance(item, discord.ui.TextDisplay)]
+
+        self.assertNotIn('**Permanent**', text)
+        self.assertIn('**Death Cap**', text)
+
     def test_a_seat_whose_turn_it_is_not_is_told_so(self):
         interaction = interaction_for(self.players[1], self.match)
 

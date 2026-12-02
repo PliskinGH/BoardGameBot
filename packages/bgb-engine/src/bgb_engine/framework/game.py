@@ -238,8 +238,10 @@ class AbstractGame(ABC):
                 label = str(ability.get(LABEL_KEY) or ability.get(TEXT_KEY)
                             or card.get(NAME_KEY))
                 options.append(ActionOption(
-                    id=f'card_action:{card[ID_KEY]}:{ability[ID_KEY]}',
-                    label=label, params=params))
+                    id=f'{CARD_ACTION_PREFIX}{card[ID_KEY]}:{ability[ID_KEY]}',
+                    label=label, params=params,
+                    group=str(card.get(ID_KEY)),
+                    group_label=str(card.get(NAME_KEY) or card.get(ID_KEY))))
         return tuple(options)
 
     def apply_card_action(self, ctx: Context, action: Action) -> Transition:

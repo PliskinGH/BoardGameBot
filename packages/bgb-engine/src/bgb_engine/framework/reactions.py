@@ -6,7 +6,8 @@ from typing import Any
 
 from ..base import Context
 from ..primitives.handlers import HandlerRegistry
-from .constants import HAND_KEY, HANDLER_KEY, KIND_KEY, REACTION_PENDING, REACTIONS_KEY
+from .constants import (HAND_KEY, HANDLER_KEY, KIND_KEY, REACTION_KEY,
+                        REACTIONS_KEY)
 from .protocols import ReactionHandler, ReactionOutcome, ReactionWindow
 
 
@@ -19,8 +20,8 @@ class ReactionEngine:
     def reactions(self, card: dict[str, Any]) -> tuple[dict[str, Any], ...]:
         """Return a card's reactions, normalising the single ``reaction`` form."""
         reactions = tuple(card.get(REACTIONS_KEY) or ())
-        if not reactions and card.get(REACTION_PENDING):
-            reactions = (card[REACTION_PENDING],)
+        if not reactions and card.get(REACTION_KEY):
+            reactions = (card[REACTION_KEY],)
         normalized: list[dict[str, Any]] = []
         for reaction in reactions:
             item = dict(reaction)

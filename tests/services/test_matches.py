@@ -312,3 +312,12 @@ class DeletedPlayerTests(TestCase):
         self.assertIsNone(match.actions.get(seq=1).actor)
         self.assertEqual(log.entries(match)[0]['actor'], '')
 
+
+class OutboxConstantTests(TestCase):
+    def test_the_match_over_kind_is_the_engine_constant(self):
+        from bgb_engine.framework.constants import MATCH_OVER_OUTBOX
+        from games.services import outbox
+
+        self.assertIs(outbox.MATCH_OVER, MATCH_OVER_OUTBOX)
+        self.assertEqual(outbox.MATCH_OVER, 'match_over')
+

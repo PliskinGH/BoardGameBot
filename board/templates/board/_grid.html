@@ -1,6 +1,6 @@
 {% load i18n %}
 {% if grid.mode == 'svg' %}{% include 'board/_grid_svg.html' %}{% else %}
-<div class="board-grid mb-3" style="--columns: {{ grid.columns }};"
+<div class="board-grid" style="--columns: {{ grid.columns }};"
      role="grid" aria-label="{% translate 'Board' %}">
   <div class="board-grid-heading board-grid-corner" aria-hidden="true"></div>
   {% for number in grid.column_numbers %}

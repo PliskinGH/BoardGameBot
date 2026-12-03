@@ -239,6 +239,37 @@ class MatchPageTests(TestCase):
         self.assertContains(response, 'Waiting for players')
         self.assertContains(response, 'Open')
 
+    def test_a_host_sees_the_turn_ping_control(self):
+        response = self.client.get(match_url(self.match))
+
+        self.assertContains(response, 'Turn pings')
+        self.assertContains(response, 'id="turn-pings" checked')
+
+    def test_turn_ping_control_reflects_it_is_off(self):
+        self.match.turn_pings = False
+        self.match.save(update_fields=['turn_pings'])
+
+        response = self.client.get(match_url(self.match))
+
+        self.assertContains(response, 'id="turn-pings">')
+        self.assertNotContains(response, 'id="turn-pings" checked')
+
+    def test_a_non_manager_does_not_see_the_turn_ping_control(self):
+        self.client.force_login(self.players[1])
+
+        response = self.client.get(match_url(self.match))
+
+        self.assertNotContains(response, 'Turn pings')
+
+    def test_a_host_sees_the_turn_ping_control_during_setup(self):
+        waiting = matches.create_match(
+            guild=make_guild(), channel_id=1, slug='card-sample-game',
+            player=self.players[0], options={'deck_rounds': 1})
+
+        response = self.client.get(match_url(waiting))
+
+        self.assertContains(response, 'Turn pings')
+
     def test_a_seat_sees_only_its_own_hand(self):
         mark_hand(self.match, 0, 'ZEBRA')
         mark_hand(self.match, 1, 'UNICORN')

@@ -31,6 +31,7 @@ def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
                  options: dict[str, Any] | None = None,
                  seats: int | None = None,
                  undo_policy: str = UndoPolicy.SAFE,
+                 turn_pings: bool = True,
                  seed: int | None = None) -> Match:
     """Create a table, deal it, and seat its host at position 0."""
     definition = definition_for_slug(slug)
@@ -52,7 +53,8 @@ def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
         options=dict(options or {}),
         seed=(secrets.randbits(MATCH_SEED_BITS)
               if seed is None else seed),
-        undo_policy=undo_policy, status=MatchStatus.SETUP,
+        undo_policy=undo_policy, turn_pings=turn_pings,
+        status=MatchStatus.SETUP,
         rules_version=definition.version,
         phase=definition.initial_phase())
     Seat.objects.bulk_create([
@@ -71,6 +73,18 @@ def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
     enqueue(match)
     transaction.on_commit(
         lambda: notifier.game_changed(match.pk, match.version))
+    return match
+
+
+@transaction.atomic
+def set_turn_pings(match_id: int, actor: Player, enabled: bool) -> Match:
+    """Turn the per-turn pings of a match on or off; hosts and managers only."""
+    match = Match.objects.select_for_update().get(pk=match_id)
+    require_host(match, actor)
+    if match.status == MatchStatus.FINISHED:
+        raise MatchClosed('This match is not open for that.')
+    match.turn_pings = bool(enabled)
+    match.save(update_fields=['turn_pings'])
     return match
 
 

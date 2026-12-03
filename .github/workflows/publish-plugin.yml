@@ -23,6 +23,10 @@ on:
         description: Use PyPI trusted publishing instead of a token.
         type: boolean
         default: false
+      rebuild_app:
+        description: Dokku app to rebuild; empty skips the rebuild.
+        type: string
+        default: ""
     secrets:
       PUBLISH_TOKEN:
         description: PyPI token, when not using trusted publishing.
@@ -32,6 +36,15 @@ on:
         required: false
       PUBLISH_PASSWORD:
         description: Private index password.
+        required: false
+      DOKKU_SSH_TARGET:
+        description: Dokku SSH target, e.g. dokku@host.
+        required: false
+      DOKKU_SSH_PRIVATE_KEY:
+        description: SSH private key allowed to run ps:rebuild.
+        required: false
+      DOKKU_SSH_KNOWN_HOSTS:
+        description: Pinned known_hosts entry for the Dokku host.
         required: false
 
 permissions:
@@ -87,3 +100,35 @@ jobs:
           fi
 
           uv publish "${args[@]}"
+
+      - name: Rebuild host on Dokku
+        env:
+          DOKKU_SSH_TARGET: ${{ secrets.DOKKU_SSH_TARGET }}
+          DOKKU_SSH_PRIVATE_KEY: ${{ secrets.DOKKU_SSH_PRIVATE_KEY }}
+          DOKKU_SSH_KNOWN_HOSTS: ${{ secrets.DOKKU_SSH_KNOWN_HOSTS }}
+          REBUILD_APP: ${{ inputs.rebuild_app }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${REBUILD_APP:-}" ]]; then
+            echo "rebuild_app is not set; skipping rebuild."
+            exit 0
+          fi
+          if [[ ! "$REBUILD_APP" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "Invalid rebuild_app: expected a Dokku app name." >&2
+            exit 1
+          fi
+          if [[ -z "${DOKKU_SSH_TARGET:-}" ]] \
+            || [[ -z "${DOKKU_SSH_PRIVATE_KEY:-}" ]] \
+            || [[ -z "${DOKKU_SSH_KNOWN_HOSTS:-}" ]]; then
+            echo "Dokku SSH credentials are not set; skipping rebuild."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DOKKU_SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          printf '%s\n' "$DOKKU_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_rsa ~/.ssh/known_hosts
+          ssh -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o ConnectTimeout=10 -i ~/.ssh/id_rsa "$DOKKU_SSH_TARGET" \
+            "ps:rebuild '$REBUILD_APP'"

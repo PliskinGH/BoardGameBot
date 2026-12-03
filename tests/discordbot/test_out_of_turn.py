@@ -50,6 +50,21 @@ class OutOfTurnViewTests(NoDiscordMixin, TransactionTestCase):
 
         self.assertEqual(mentions.count('<@42>'), 1)
 
+    def test_start_mentions_each_seated_player_once(self):
+        self.match.seats.filter(position=1).update(player=self.players[0])
+        self.match.refresh_from_db()
+
+        mentions = views.start_mentions(self.match)
+
+        self.assertEqual(mentions.count('<@42>'), 1)
+        self.assertIn('The match has started in this thread.', mentions)
+
+    def test_turn_pings_off_mentions_nobody(self):
+        self.match.turn_pings = False
+        self.match.save(update_fields=['turn_pings'])
+
+        self.assertEqual(views.turn_mentions(self.match, {0, 1}), '')
+
     def test_only_the_pending_seat_is_needed_during_a_reaction(self):
         self.open_reaction()
 

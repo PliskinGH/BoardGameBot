@@ -1,0 +1,20 @@
+{% load i18n %}
+<div class="card">
+  <div class="card-header">{% translate "Match controls" %}</div>
+  <div class="card-body">
+    <h3 class="h6 card-title">{% translate "Turn pings" %}</h3>
+    <form method="post" action="{{ pings_url }}" class="match-action">
+      {% csrf_token %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="turn_pings"
+               id="turn-pings"{% if turn_pings %} checked{% endif %}>
+        <label class="form-check-label" for="turn-pings">
+          {% translate "Ping players when it is their turn" %}
+        </label>
+      </div>
+      <button type="submit" class="btn btn-secondary btn-sm">
+        {% translate "Save" %}
+      </button>
+    </form>
+  </div>
+</div>

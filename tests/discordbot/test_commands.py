@@ -143,6 +143,14 @@ class NewCommandTests(NoDiscordMixin, TransactionTestCase):
 
         self.assertEqual(Match.objects.get().ping_role_id, 66)
 
+    def test_a_live_table_can_start_without_turn_pings(self):
+        enable_game()
+
+        run(MatchCog.new, self.interaction, 'card-sample-game', None,
+            UndoPolicy.SAFE, turn_pings=False)
+
+        self.assertFalse(Match.objects.get().turn_pings)
+
     def test_a_game_that_was_never_enabled_is_refused(self):
         run(MatchCog.new, self.interaction, 'card-sample-game', None,
             UndoPolicy.SAFE)
@@ -460,6 +468,39 @@ class HostCommandTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.upgrade, interaction, None)
 
+        self.assertIn('Only the host',
+                      interaction.followup.sent[0]['content'])
+
+    def test_a_host_turns_turn_pings_off(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match)
+
+        run(MatchCog.pings, interaction, None, False)
+
+        match.refresh_from_db()
+        self.assertFalse(match.turn_pings)
+        self.assertIn('now off',
+                      interaction.followup.sent[0]['content'])
+
+    def test_a_host_reads_turn_pings_without_changing_them(self):
+        match, host, _guest = setup_match()
+        interaction = interaction_for(host, match)
+
+        run(MatchCog.pings, interaction, None)
+
+        match.refresh_from_db()
+        self.assertTrue(match.turn_pings)
+        self.assertIn('Turn pings are on.',
+                      interaction.followup.sent[0]['content'])
+
+    def test_a_guest_cannot_change_turn_pings(self):
+        match, _host, guest = setup_match()
+        interaction = interaction_for(guest, match)
+
+        run(MatchCog.pings, interaction, None, False)
+
+        match.refresh_from_db()
+        self.assertTrue(match.turn_pings)
         self.assertIn('Only the host',
                       interaction.followup.sent[0]['content'])
 

@@ -24,12 +24,20 @@ class CreateMatchTests(TestCase):
         self.assertEqual(match.version, 0)
         self.assertEqual(match.position, 0)
         self.assertEqual(match.undo_policy, UndoPolicy.SAFE)
+        self.assertTrue(match.turn_pings)
         self.assertEqual(match.seats.count(), 2)
         self.assertEqual(match.seats.get(position=0).player, self.host)
         self.assertEqual(match.host, self.host)
         self.assertEqual(len(match.hidden_state['deck']), 18)
         hand = match.seats.get(position=0).private_state['hand']
         self.assertEqual(len(hand), 3)
+
+    def test_a_match_can_start_without_turn_pings(self):
+        match = matches.create_match(
+            guild=self.guild, channel_id=2, slug='card-sample-game',
+            player=self.host, turn_pings=False, seed=9)
+
+        self.assertFalse(match.turn_pings)
 
     def test_a_match_can_be_named_and_its_host_named(self):
         match = matches.create_match(
@@ -99,6 +107,48 @@ class CreateMatchTests(TestCase):
             slug='card-sample-game', player=self.host, seed=10)
         with self.assertRaises(ThreadOccupied):
             matches.attach_thread(second.pk, 30)
+
+
+class TurnPingTests(TestCase):
+    def setUp(self):
+        self.guild = make_guild()
+        self.host = make_player('host')
+        self.guest = make_player('guest')
+        self.manager = make_player('manager')
+        self.match = matches.create_match(
+            guild=self.guild, channel_id=2, slug='card-sample-game',
+            player=self.host, seed=4)
+        matches.join_match(self.match.pk, self.guest)
+        matches.start_match(self.match.pk, self.host)
+
+    def test_the_host_turns_pings_off_and_on(self):
+        match = matches.set_turn_pings(self.match.pk, self.host, False)
+        self.assertFalse(match.turn_pings)
+        match.refresh_from_db()
+        self.assertFalse(match.turn_pings)
+
+        matches.set_turn_pings(self.match.pk, self.host, True)
+        self.match.refresh_from_db()
+        self.assertTrue(self.match.turn_pings)
+
+    def test_a_server_manager_can_change_pings(self):
+        permissions.grant_manager(self.guild, self.manager)
+
+        match = matches.set_turn_pings(self.match.pk, self.manager, False)
+
+        self.assertFalse(match.turn_pings)
+
+    def test_another_player_is_refused(self):
+        with self.assertRaises(NotHost):
+            matches.set_turn_pings(self.match.pk, self.guest, False)
+        self.match.refresh_from_db()
+        self.assertTrue(self.match.turn_pings)
+
+    def test_a_finished_match_is_refused(self):
+        matches.close_match(self.match.pk, self.host)
+
+        with self.assertRaises(MatchClosed):
+            matches.set_turn_pings(self.match.pk, self.host, False)
 
 
 class SeatingTests(TestCase):

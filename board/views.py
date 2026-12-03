@@ -18,7 +18,7 @@ from core import discord_api
 from core.services import permissions
 from core.models import Guild, Player
 from games.models import Match, MatchStatus
-from games.services import actions, undo
+from games.services import actions, matches, undo
 from games.services.errors import (NotASeat, ServiceError, UnknownGame,
                                    UnknownStep)
 from games.services.matches import match_title
@@ -287,4 +287,21 @@ class MatchRewindView(MatchWriteView):
         except (ServiceError, IllegalAction) as error:
             return self.fail(error)
         messages.success(request, _('Rewound.'))
+        return self.back()
+
+
+class MatchPingsView(MatchWriteView):
+    """Turn the per-turn pings of a match on or off."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        enabled = 'turn_pings' in request.POST
+        try:
+            matches.set_turn_pings(self.match.pk, self.player(), enabled)
+        except ServiceError as error:
+            return self.fail(error)
+        messages.success(
+            request,
+            _('Turn pings are now on.') if enabled
+            else _('Turn pings are now off.'))
         return self.back()

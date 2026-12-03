@@ -55,6 +55,9 @@ class MatchModelTests(SimpleTestCase):
                          OutboxStatus.PENDING)
         self.assertEqual(OutboxMessage._meta.get_field('attempts').default, 0)
 
+    def test_turn_pings_default_on(self):
+        self.assertEqual(Match._meta.get_field('turn_pings').default, True)
+
     def test_a_pending_choice_records_its_answer(self):
         self.assertIsInstance(PendingChoice._meta.get_field('response'),
                               models.JSONField)

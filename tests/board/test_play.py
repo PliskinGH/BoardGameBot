@@ -23,6 +23,11 @@ def rewind_url(match):
                    args=[match.guild.discord_id, match.pk])
 
 
+def pings_url(match):
+    return reverse('board:match_pings',
+                   args=[match.guild.discord_id, match.pk])
+
+
 def first_move(match, player):
     """Return the POST data of the first legal action of ``player``."""
     option = render_model(match, player).actions[0]
@@ -213,6 +218,44 @@ class RewindTests(TestCase):
         self.assertEqual(match.position, 1)
 
 
+class PingTests(TestCase):
+    def setUp(self):
+        self.match, self.players = started_match()
+        self.host, self.other = self.players
+        self.client.force_login(self.host)
+
+    def test_the_host_turns_turn_pings_off(self):
+        response = self.client.post(pings_url(self.match), {})
+
+        self.assertEqual(response.status_code, 303)
+        self.match.refresh_from_db()
+        self.assertFalse(self.match.turn_pings)
+        self.assertIn('Turn pings are now off.', messages_of(response))
+
+    def test_the_host_turns_turn_pings_on(self):
+        self.match.turn_pings = False
+        self.match.save(update_fields=['turn_pings'])
+
+        response = self.client.post(pings_url(self.match),
+                                    {'turn_pings': 'on'})
+
+        self.assertEqual(response.status_code, 303)
+        self.match.refresh_from_db()
+        self.assertTrue(self.match.turn_pings)
+        self.assertIn('Turn pings are now on.', messages_of(response))
+
+    def test_another_player_is_refused(self):
+        self.client.force_login(self.other)
+
+        response = self.client.post(pings_url(self.match), {})
+
+        self.assertEqual(response.status_code, 303)
+        self.match.refresh_from_db()
+        self.assertTrue(self.match.turn_pings)
+        self.assertIn('Only the host of this match, or a manager of this '
+                      'server, can do that.', messages_of(response))
+
+
 class MethodTests(TestCase):
     def setUp(self):
         self.match, self.players = started_match()
@@ -220,5 +263,5 @@ class MethodTests(TestCase):
 
     def test_the_write_endpoints_reject_get(self):
         for url in (act_url(self.match), undo_url(self.match),
-                    rewind_url(self.match)):
+                    rewind_url(self.match), pings_url(self.match)):
             self.assertEqual(self.client.get(url).status_code, 405)

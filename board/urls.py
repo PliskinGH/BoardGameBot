@@ -18,4 +18,6 @@ urlpatterns = [
          views.MatchUndoView.as_view(), name='match_undo'),
     path('g/<int:discord_guild_id>/matches/<int:pk>/rewind/',
          views.MatchRewindView.as_view(), name='match_rewind'),
+    path('g/<int:discord_guild_id>/matches/<int:pk>/pings/',
+         views.MatchPingsView.as_view(), name='match_pings'),
 ]

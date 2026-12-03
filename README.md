@@ -5,7 +5,7 @@ A Discord bot for asynchronous, turn-based board games, with a web page that sho
 ## What it does
 
 - Opens a table in a Discord channel or public thread and seats players.
-- Posts the live board message for each match, with buttons to join, leave, start, close, take a turn, undo and open private information; a new active player is pinged when the board is replaced.
+- Posts the live board message for each match, with buttons to join, leave, start, close, take a turn, undo and open private information; a new active player is pinged when the board is replaced, unless the match has turn pings turned off.
 - Keeps an action log, undo, and a final recap.
 - Shows the table on the web, where a seated player can take a turn, undo and rewind; a server can make its matches public for visitors.
 - Includes Card Sample Game and Grid Sample Game as sample games.
@@ -18,7 +18,7 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 
 | Command | Effect |
 | --- | --- |
-| `/match new game:<game> [seats] [policy] [name] [channel] [ping]` | Opens a match in a text channel, seats the caller, and posts its board. The caller is the host. |
+| `/match new game:<game> [seats] [policy] [name] [channel] [ping] [turn_pings]` | Opens a match in a text channel, seats the caller, and posts its board. The caller is the host. |
 | `/match join` / `/match leave` | Takes or frees a seat before the start. One seat per player. |
 | `/match fill` | Fills every free seat with the caller, for testing a table alone (managers and superusers). |
 | `/match start` | Starts the table once every seat is taken (host or manager). |
@@ -27,6 +27,7 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 | `/match hand` | Compatibility alias for `/match private`. |
 | `/match undo [force] [reason]` | Undoes the live action; a host or manager may force a reveal or a random action, with a reason. |
 | `/match close` | Ends the match early as an undoable action (host or manager). |
+| `/match pings [enabled]` | Shows or turns on or off the per-turn pings of a match (host or manager). |
 | `/match upgrade` | Moves the match to the installed rules (host or manager). |
 | `/match board` | Reposts or refreshes the public board. |
 | `/match status` | Shows the table state privately. |
@@ -35,7 +36,12 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 | `/manager ping set`, `clear`, `show` | Sets, clears or shows the role pinged when a match opens. |
 | `/manager thread on`, `off`, `show` | Enables or disables threads for new matches. |
 
-Game and match options accept either the value or the label autocomplete showed. `policy` is `SAFE` by default, which stops a player undoing a reveal or a random action; `ALL` lets them. `channel` overrides the server's default channel and `ping` overrides its default ping role. When the server enables threads, the bot creates a public thread under that post and uses it once the match starts; the channel post stays in place as a public embed without controls and keeps receiving updates. Otherwise gameplay stays in the channel and the channel post keeps its controls. The game embed is edited in place while no new player needs to act, and replaced when a new player becomes active; a recap is posted when the game ends.
+Game and match options accept either the value or the label autocomplete showed:
+- `policy` is `SAFE` by default, which stops a player undoing a reveal or a random action; `ALL` lets them.
+- `channel` overrides the server's default channel and `ping` overrides its default ping role.
+- `turn_pings` defaults to on; a host or manager can turn it off when opening a table, from the match page, or with `/match pings`, for example when playing live. The one-time role ping when the table opens is unaffected, and a live match that starts in a thread still pings every seated player once so Discord adds them to the thread.
+
+When the server enables threads, the bot creates a public thread under that post and uses it once the match starts; the channel post stays in place as a public embed without controls and keeps receiving updates. Otherwise gameplay stays in the channel and the channel post keeps its controls. The game embed is edited in place while no new player needs to act, and replaced when a new player becomes active; a recap is posted when the game ends.
 
 ## Hosts and managers
 
@@ -54,7 +60,7 @@ Log in with Discord to see:
 
 The server settings page lets a manager choose the default channel, the role pinged when a match opens, and whether new matches use a thread. The same defaults are available through `/manager channel`, `/manager ping` and `/manager thread`.
 
-A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information and the moves they may make, with buttons to play a move, undo the live action, and rewind to an earlier step; a host or manager may also force an undo or rewind with a reason. Nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
+A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information and the moves they may make, with buttons to play a move, undo the live action, and rewind to an earlier step; a host or manager may also force an undo or rewind with a reason, and turn the match's per-turn pings on or off. Nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
 
 A server can make its matches public. Set **public display** on the server in the Django admin (`/admin/`); visitors who are not logged in then see the public state only, never a hand. Without it, a match page asks for a Discord login.
 

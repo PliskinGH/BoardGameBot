@@ -20,6 +20,7 @@
       </ul>
     </div>
   </div>
+  {% if can_toggle_pings %}{% include 'board/_pings.html' %}{% endif %}
   {% else %}
   <p class="lead">{{ model.status }}</p>
 
@@ -37,6 +38,9 @@
       {% endif %}
       {% if can_play and rewind_steps %}
       <div class="match-block" data-block>{% include 'board/_rewind.html' %}</div>
+      {% endif %}
+      {% if can_toggle_pings %}
+      <div class="match-block" data-block>{% include 'board/_pings.html' %}</div>
       {% endif %}
       {% if seats %}
       <div class="match-block" data-block>{% include 'board/_seats.html' %}</div>

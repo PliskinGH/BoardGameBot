@@ -4,6 +4,7 @@ from typing import Any
 
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 
 from core.models import Player
 from bgb_engine.base import Param, RenderModel
@@ -56,6 +57,7 @@ def state_context(match: Match, player: Player | None,
     finished = match.status == MatchStatus.FINISHED
     position = viewer_position(match, player)
     can_play = position is not None and match.status == MatchStatus.ACTIVE
+    manager = may_manage(match, player) if player is not None else False
     return {
         'match': match,
         'game_name': name,
@@ -67,7 +69,11 @@ def state_context(match: Match, player: Player | None,
         'is_finished': finished,
         'viewer_position': position,
         'can_play': can_play,
-        'may_manage': may_manage(match, player) if player is not None else False,
+        'may_manage': manager,
+        'turn_pings': match.turn_pings,
+        'pings_url': reverse('board:match_pings',
+                             args=[match.guild.discord_id, match.pk]),
+        'can_toggle_pings': manager and not finished,
         'action_forms': action_forms(model),
         'rewind_steps': rewind_steps(match) if can_play else [],
         'setup_seats': seats.setup_rows(match),

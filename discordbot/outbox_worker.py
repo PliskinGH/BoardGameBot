@@ -169,9 +169,17 @@ async def deliver(bot: commands.Bot, message: OutboxMessage) -> None:
         new = needed - previous
         creation = (await db.run_db(views.creation_mentions, match)
                     if match.board_message_id is None else '')
+        started_in_thread = (
+            not match.turn_pings
+            and match.status == MatchStatus.ACTIVE
+            and match.thread_id is not None
+            and not match.thread_missing
+            and match.board_message_id == match.message_id)
+        start = (await db.run_db(views.start_mentions, match)
+                 if started_in_thread else '')
         turn = (await db.run_db(views.turn_mentions, match, new)
                 if new else '')
-        content = ' '.join(part for part in (creation, turn) if part)
+        content = ' '.join(part for part in (creation, start, turn) if part)
         if new:
             if match.board_message_id:
                 try:

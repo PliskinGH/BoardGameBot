@@ -202,6 +202,29 @@ class DeliveryTests(NoDiscordMixin, TransactionTestCase):
         self.assertIn('<@43>', send.await_args.kwargs['content'])
         edit.assert_not_awaited()
 
+    def test_turn_pings_off_replaces_without_a_mention(self):
+        send = mock.AsyncMock(return_value=903)
+        edit = mock.AsyncMock()
+        delete = mock.AsyncMock()
+        self.match.turn_pings = False
+        self.match.board_message_id = 900
+        self.match.last_needed_seats = [0]
+        self.match.save(update_fields=['turn_pings', 'board_message_id',
+                                       'last_needed_seats'])
+        self.match.active_seat = self.match.seats.get(position=1)
+        self.match.save(update_fields=['active_seat'])
+        outbox.enqueue(self.match)
+
+        self.assertEqual(self._run(send, edit, delete), 1)
+
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.board_message_id, 903)
+        self.assertEqual(self.match.last_needed_seats, [1])
+        send.assert_awaited_once()
+        self.assertIsNone(send.await_args.kwargs.get('content'))
+        delete.assert_awaited_once()
+        edit.assert_not_awaited()
+
     def test_shrinking_the_needed_set_edits_without_a_ping(self):
         send = mock.AsyncMock(return_value=904)
         edit = mock.AsyncMock()
@@ -364,6 +387,46 @@ class DeliveryTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(edit.await_args.args[1], 100)
         self.assertTrue(edit.await_args.kwargs['clear_view'])
         delete.assert_awaited_once_with(self.bot, 700, 900)
+
+    def test_a_live_thread_start_pings_everyone_once(self):
+        self.match, host, guest = setup_match()
+        matches.join_match(self.match.pk, guest)
+        OutboxMessage.objects.filter(match=self.match).delete()
+        self.match.thread_id = 700
+        self.match.message_id = 900
+        self.match.board_message_id = 900
+        self.match.turn_pings = False
+        self.match.save(update_fields=[
+            'thread_id', 'message_id', 'board_message_id', 'turn_pings',
+        ])
+        self.bot = FakeBot(FakeChannel(100))
+        self.bot.channels[700] = FakeThread(700, parent_id=100)
+        send = mock.AsyncMock(return_value=901)
+        edit = mock.AsyncMock()
+        delete = mock.AsyncMock()
+
+        matches.start_match(self.match.pk, host)
+        self._run(send, edit, delete)
+
+        content = send.await_args.kwargs['content']
+        self.assertIn('<@42>', content)
+        self.assertIn('<@43>', content)
+        self.assertIn('The match has started in this thread.', content)
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.board_message_id, 901)
+        self.assertNotEqual(self.match.board_message_id, self.match.message_id)
+
+        self.match.active_seat = self.match.seats.get(position=1)
+        self.match.last_needed_seats = [0]
+        self.match.save(update_fields=['active_seat', 'last_needed_seats'])
+        send.reset_mock()
+        edit.reset_mock()
+        delete.reset_mock()
+        outbox.enqueue(self.match)
+
+        self._run(send, edit, delete)
+
+        self.assertIsNone(send.await_args.kwargs.get('content'))
 
     def test_a_started_match_clears_only_the_join_controls(self):
         self.match.thread_id = 700

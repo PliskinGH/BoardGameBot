@@ -104,7 +104,8 @@ class MatchCog(commands.Cog):
         policy='Which actions may be undone.',
         name='A name for this table.',
         channel='The channel to open in; defaults to the server default.',
-        ping='The role to ping when the table opens.')
+        ping='The role to ping when the table opens.',
+        turn_pings='Whether players are pinged when it is their turn.')
     @app_commands.choices(policy=[
         app_commands.Choice(name='Safe: only what revealed nothing',
                             value=UndoPolicy.SAFE),
@@ -115,7 +116,8 @@ class MatchCog(commands.Cog):
                   policy: str = UndoPolicy.SAFE,
                   name: str = '',
                   channel: discord.TextChannel | None = None,
-                  ping: discord.Role | None = None) -> None:
+                  ping: discord.Role | None = None,
+                  turn_pings: bool = True) -> None:
         """Open a match, seating the caller first."""
         await interaction.response.defer(ephemeral=True)
         if interaction.channel is None or discord_api.is_thread(
@@ -141,7 +143,8 @@ class MatchCog(commands.Cog):
                 channel_id=target.id,
                 ping_role_id=role.id if role is not None else None,
                 slug=definition.slug, player=player, seats=seats,
-                undo_policy=policy, name=name or '',
+                undo_policy=policy, turn_pings=turn_pings,
+                name=name or '',
                 seat_name=interaction.user.display_name)
         except (ServiceError, ValueError) as error:
             await replies.reply(interaction,
@@ -251,6 +254,36 @@ class MatchCog(commands.Cog):
                                 content=refusal_text(error))
             return
         await replies.reply(interaction, content=str(_('The match is closed.')))
+
+    @match.command(name='pings',
+                   description='Turn the per-turn pings of a match on or '
+                               'off; hosts and managers only.')
+    @app_commands.guild_only()
+    @app_commands.describe(
+        match='The match to change.',
+        enabled='Whether players are pinged when it is their turn; '
+                'omit to show the current state.')
+    @app_commands.autocomplete(match=match_autocomplete)
+    async def pings(self, interaction: discord.Interaction,
+                    match: str | None = None,
+                    enabled: bool | None = None) -> None:
+        """Show or change whether the match pings the next player."""
+        await interaction.response.defer(ephemeral=True)
+        try:
+            row = await choices.resolve_match(interaction, match)
+            if enabled is None:
+                content = (_('Turn pings are on.')
+                           if row.turn_pings else _('Turn pings are off.'))
+                await replies.reply(interaction, content=str(content))
+                return
+            player = await db.player_for(interaction.user)
+            await db.run_db(matches.set_turn_pings, row.pk, player, enabled)
+        except (ServiceError, NoMatch) as error:
+            await replies.reply(interaction, content=refusal_text(error))
+            return
+        content = (_('Turn pings are now on.')
+                   if enabled else _('Turn pings are now off.'))
+        await replies.reply(interaction, content=str(content))
 
     @match.command(name='upgrade',
                    description='Move the match to the installed rules.')

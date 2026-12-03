@@ -49,6 +49,9 @@ class Match(models.Model):
         _('thread ID'), blank=True, null=True, default=None, unique=True)
     ping_role_id = models.BigIntegerField(
         _('ping role ID'), blank=True, null=True, default=None)
+    turn_pings = models.BooleanField(
+        _('turn pings'), default=True,
+        help_text=_('Ping the next player when the turn moves to them.'))
     thread_missing = models.BooleanField(_('thread missing'), default=False)
     board_message_id = models.BigIntegerField(
         _('board message ID'), blank=True, null=True, default=None)

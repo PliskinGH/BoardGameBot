@@ -4,6 +4,7 @@ import hashlib
 import logging
 import re
 import secrets
+from collections.abc import Iterable
 from typing import Any, cast
 
 import discord
@@ -13,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import Player
 from bgb_engine.base import ActionOption, IllegalAction, Param, RenderModel
-from games.models import Match, MatchStatus, PendingChoice
+from games.models import Match, MatchStatus, PendingChoice, Seat
 from games.services import actions, guild_games, matches, undo
 from games.services.contexts import definition_for
 from games.services.errors import ServiceError, UnknownGame
@@ -116,26 +117,42 @@ def needed_seats(match: Match) -> set[int]:
     return {active.position} if active is not None else set()
 
 
-def turn_mentions(match: Match, positions: set[int]) -> str:
-    """Return mentions for newly needed seats, or an empty string."""
-    mentions = []
+def _mentions(seats: Iterable[Seat]) -> list[str]:
+    """Return one Discord mention per distinct seated player."""
+    mentions: list[str] = []
     mentioned: set[int] = set()
-    seats = {seat.position: seat
-             for seat in match.seats.select_related('player')}
-    for position in sorted(positions):
-        seat = seats.get(position)
-        if seat is None or seat.player is None or seat.player_id is None:
+    for seat in seats:
+        if seat.player is None or seat.player_id is None:
             continue
-        player_id = seat.player_id
-        if player_id in mentioned:
+        if seat.player_id in mentioned:
             continue
         if seat.player.discord_user_id:
-            mentioned.add(player_id)
+            mentioned.add(seat.player_id)
             mentions.append(f'<@{seat.player.discord_user_id}>')
+    return mentions
+
+
+def turn_mentions(match: Match, positions: set[int]) -> str:
+    """Return mentions for newly needed seats, or an empty string."""
+    if not match.turn_pings:
+        return ''
+    seats = {seat.position: seat
+             for seat in match.seats.select_related('player')}
+    mentions = _mentions(seats[position] for position in sorted(positions)
+                         if position in seats)
     if not mentions:
         return ''
     title = matches.match_title(match, definition_for(match).name)
     return f'{" ".join(mentions)} The table is waiting for you in {title}.'
+
+
+def start_mentions(match: Match) -> str:
+    """Return one mention per seated player when a thread match starts."""
+    mentions = _mentions(
+        match.seats.select_related('player').order_by('position'))
+    if not mentions:
+        return ''
+    return f'{" ".join(mentions)} The match has started in this thread.'
 
 
 def creation_mentions(match: Match) -> str:

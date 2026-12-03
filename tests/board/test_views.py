@@ -12,6 +12,7 @@ from core import discord_api
 from core.services import permissions
 from games.models import GuildGame
 from games.services import actions, matches
+from games.services.projections import render_model
 from tests.factories import (make_guild, make_player, play_first,
                              started_match)
 
@@ -616,4 +617,26 @@ class IndexServerTests(TestCase):
         content = self.client.get(reverse('board:index')).content.decode()
 
         self.assertLess(content.index('alpha'), content.index('Zulu'))
+
+
+class PendingPromptOrderTests(TestCase):
+    def setUp(self):
+        from tests.games.pending_game import ensure_registered
+
+        ensure_registered()
+        self.match, self.players = started_match(
+            players=2, slug='pending-reaction-game')
+        option = render_model(self.match, self.players[0]).actions[0]
+        self.match = actions.apply_action(
+            self.match.pk, self.players[0], option.id)
+        self.client.force_login(self.players[1])
+
+    def test_the_pending_prompt_is_above_the_board(self):
+        content = self.client.get(match_url(self.match)).content.decode()
+
+        status = content.index('class="lead"')
+        prompt = content.index('Waiting for an answer')
+        board = content.index('data-board-layout')
+        self.assertLess(status, prompt)
+        self.assertLess(prompt, board)
 

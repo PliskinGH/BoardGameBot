@@ -24,6 +24,13 @@
   {% else %}
   <p class="lead">{{ model.status }}</p>
 
+  {% if model.pending %}
+  <div class="alert alert-warning">
+    <span class="fw-semibold">{{ model.pending.label }}</span>
+    <span class="text-body-secondary">{% translate "Waiting for an answer." %}</span>
+  </div>
+  {% endif %}
+
   <div class="match-layout" data-board-layout>
     <div class="match-board" data-board-column>
       {% if graph %}{% include 'board/_graph.html' %}{% elif grid %}{% include 'board/_grid.html' %}{% endif %}
@@ -52,13 +59,6 @@
       <div class="match-block" data-block>{% include 'board/_standings.html' %}</div>
       {% endif %}
     </div>
-  </div>
-  {% endif %}
-
-  {% if model.pending %}
-  <div class="alert alert-warning">
-    <span class="fw-semibold">{{ model.pending.label }}</span>
-    <span class="text-body-secondary">{% translate "Waiting for an answer." %}</span>
   </div>
   {% endif %}
 

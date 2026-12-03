@@ -5,6 +5,7 @@ from typing import Any
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
+from bgb_engine.framework.constants import CARD_ACTION_PREFIX
 from games.models import Action, Match
 
 DEFAULT_LIMIT = 20
@@ -41,4 +42,11 @@ def _fallback(action: Action) -> str | Promise:
             'from': action.payload.get('from', '?'),
             'to': action.payload.get('to', '?'),
         }
-    return _('Action: %(type)s') % {'type': action.type}
+    if action.type.startswith(CARD_ACTION_PREFIX):
+        card_id, _separator, ability_id = (
+            action.type[len(CARD_ACTION_PREFIX):].partition(':'))
+        card = card_id.split('#', 1)[0].replace('-', ' ').replace('_', ' ').title()
+        ability = ability_id.replace('_', ' ').capitalize()
+        return _('%(card)s: %(action)s') % {'card': card, 'action': ability}
+    return _('%(action)s') % {
+        'action': action.type.replace('_', ' ').capitalize()}

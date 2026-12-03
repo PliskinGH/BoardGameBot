@@ -1,5 +1,6 @@
 """Tests for the template rows built from a render model."""
 
+from types import SimpleNamespace
 from unittest import mock
 
 from django.template.loader import render_to_string
@@ -617,6 +618,18 @@ class LogTests(TestCase):
         match = play_first(self.match, self.players[0])
 
         self.assertEqual(len(log.entries(match, limit=1)), 1)
+
+    def test_a_card_action_fallback_uses_a_label(self):
+        action = SimpleNamespace(
+            type='card_action:magic-mushling#2:reorder_nutrient', payload={})
+
+        self.assertEqual(str(log._fallback(action)),
+                         'Magic Mushling: Reorder nutrient')
+
+    def test_a_plain_action_fallback_has_no_id(self):
+        action = SimpleNamespace(type='draw_nutrient', payload={})
+
+        self.assertEqual(str(log._fallback(action)), 'Draw nutrient')
 
 
 class TranslatedFragmentTests(SimpleTestCase):

@@ -5,9 +5,9 @@ A Discord bot for asynchronous, turn-based board games, with a web page that sho
 ## What it does
 
 - Opens a table in a Discord channel or public thread and seats players.
-- Posts the live board message for each match, with buttons to join, leave, start, close, take a turn, undo and open private information; a new active player is pinged when the board is replaced, unless the match has turn pings turned off.
-- Keeps an action log, undo, and a final recap.
-- Shows the table on the web, where a seated player can take a turn, undo and rewind; a server can make its matches public for visitors.
+- Posts the live board message for each match, with buttons to join, leave, start, close, take a turn, undo, redo and open private information; a new active player is pinged when the board is replaced, unless the match has turn pings turned off.
+- Keeps an action log, undo/redo, and a final recap.
+- Shows the table on the web, where a seated player can take a turn, undo, redo and jump to any listed history position; a server can make its matches public for visitors.
 - Includes Card Sample Game and Grid Sample Game as sample games.
 
 ## Engine package
@@ -26,6 +26,7 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 | `/match private` | Shows the private information of the caller's seat. |
 | `/match hand` | Compatibility alias for `/match private`. |
 | `/match undo [force] [reason]` | Undoes the live action; a host or manager may force a reveal or a random action, with a reason. |
+| `/match redo [force] [reason]` | Redoes the newest applied undo; a host or manager may force someone else's undo, with a reason. |
 | `/match close` | Ends the match early as an undoable action (host or manager). |
 | `/match pings [enabled]` | Shows or turns on or off the per-turn pings of a match (host or manager). |
 | `/match upgrade` | Moves the match to the installed rules (host or manager). |
@@ -60,7 +61,7 @@ Log in with Discord to see:
 
 The server settings page lets a manager choose the default channel, the role pinged when a match opens, and whether new matches use a thread. The same defaults are available through `/manager channel`, `/manager ping` and `/manager thread`.
 
-A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information and the moves they may make, with buttons to play a move, undo the live action, and rewind to an earlier step; a host or manager may also force an undo or rewind with a reason, and turn the match's per-turn pings on or off. Nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
+A match page shows the match name, status, seats, zones, pending prompt, final standings and action log. A seated player also sees their own private information and the moves they may make, with buttons to play a move, undo the live action, redo an undo, and a history picker that jumps to any position, including one that was undone; a host or manager may also force an undo, redo or jump with a reason, and turn the match's per-turn pings on or off. Nobody sees another seat's private state. The page refreshes by itself while it is open. Grid boards can be enlarged with their zoom controls, and selecting a cell shows its full label and contents.
 
 A server can make its matches public. Set **public display** on the server in the Django admin (`/admin/`); visitors who are not logged in then see the public state only, never a hand. Without it, a match page asks for a Discord login.
 

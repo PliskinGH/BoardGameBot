@@ -171,7 +171,7 @@ def _display_name(interaction: discord.Interaction) -> str:
 
 
 
-def board_view(match: Match) -> discord.ui.View:
+def board_view(match: Match, *, can_redo: bool = False) -> discord.ui.View:
     """Return the persistent controls of the public board."""
     view = discord.ui.View(timeout=None)
     private = 'private' in definition_for(match).capabilities
@@ -186,6 +186,8 @@ def board_view(match: Match) -> discord.ui.View:
             view.add_item(MatchPrivateButton(match.pk))
         if match.position:
             view.add_item(MatchUndoButton(match.pk))
+        if can_redo:
+            view.add_item(MatchRedoButton(match.pk))
         view.add_item(MatchCloseButton(match.pk))
     elif private:
         view.add_item(MatchPrivateButton(match.pk))
@@ -278,6 +280,23 @@ async def undo_match(interaction: discord.Interaction, pk: int, *,
         return
     await replies.reply(interaction,
                         content=str(_('Undone. The board follows.')))
+
+
+async def redo_match(interaction: discord.Interaction, pk: int, *,
+                     force: bool = False, reason: str = '') -> None:
+    """Redo the newest applied undo of the caller, if allowed."""
+    loaded = await _load(interaction, pk)
+    if loaded is None:
+        return
+    match, player = loaded
+    try:
+        await db.run_db(undo.redo_last_action, match.pk, player,
+                        force=force, reason=reason)
+    except (ServiceError, IllegalAction) as error:
+        await replies.reply(interaction, content=refusal_text(error))
+        return
+    await replies.reply(interaction,
+                        content=str(_('Redone. The board follows.')))
 
 
 async def join_match(interaction: discord.Interaction, pk: int) -> None:
@@ -432,6 +451,27 @@ class MatchUndoButton(discord.ui.DynamicItem[discord.ui.Button[Any]],
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await undo_match(interaction, self.pk)
+
+
+class MatchRedoButton(discord.ui.DynamicItem[discord.ui.Button[Any]],
+                      template=r'match:(?P<pk>\d+):redo'):
+    """Redo the newest applied undo of the caller."""
+
+    def __init__(self, pk: int) -> None:
+        super().__init__(discord.ui.Button(
+            label=str(_('Redo')), style=discord.ButtonStyle.secondary,
+            custom_id=board_id(pk, 'redo')))
+        self.pk = pk
+
+    @classmethod
+    async def from_custom_id(
+            cls, interaction: discord.Interaction,
+            item: discord.ui.Item[Any],
+            match: re.Match[str]) -> 'MatchRedoButton':
+        return cls(int(match['pk']))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        await redo_match(interaction, self.pk)
 
 
 class MatchJoinButton(discord.ui.DynamicItem[discord.ui.Button[Any]],

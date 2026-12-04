@@ -13,7 +13,7 @@ from .outbox_worker import worker_loop
 from .views import (MatchActionButton, MatchActButton, MatchCloseButton,
                     MatchFormButton, MatchHandButton, MatchJoinButton,
                     MatchLeaveButton, MatchParamSelect, MatchPrivateButton,
-                    MatchStartButton, MatchUndoButton)
+                    MatchRedoButton, MatchStartButton, MatchUndoButton)
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +49,8 @@ class BoardGameBot(commands.Bot):
                                MatchPrivateButton, MatchJoinButton,
                                MatchLeaveButton, MatchStartButton,
                                MatchCloseButton, MatchUndoButton,
-                               MatchActionButton, MatchParamSelect,
-                               MatchFormButton)
+                               MatchRedoButton, MatchActionButton,
+                               MatchParamSelect, MatchFormButton)
         await self.sync_commands()
         self.worker = asyncio.create_task(worker_loop(self), name='outbox')
 

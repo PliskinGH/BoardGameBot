@@ -593,6 +593,22 @@ class LogTests(TestCase):
 
         self.assertEqual(log.entries(match)[-1]['text'], 'Undid step 1.')
 
+    def test_a_redo_is_described(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        match = undo.redo_last_action(match.pk, self.players[0])
+
+        self.assertEqual(log.entries(match)[-1]['text'], 'Redid step 1.')
+
+    def test_undoing_a_redo_is_described(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        match = undo.redo_last_action(match.pk, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0])
+
+        self.assertEqual(log.entries(match)[-1]['text'],
+                         'Undid the redo of step 1.')
+
     def test_the_fallbacks_go_through_the_translation_layer(self):
         match = close_match(self.match.pk, self.players[0])
         with mock.patch.object(log, '_',

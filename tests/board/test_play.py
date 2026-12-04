@@ -4,6 +4,7 @@ from django.contrib.messages import get_messages
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from games.services import undo
 from games.services.projections import render_model
 from tests.factories import make_player, play_first, started_match
 
@@ -14,6 +15,10 @@ def act_url(match):
 
 def undo_url(match):
     return reverse('board:match_undo', args=[match.pk])
+
+
+def redo_url(match):
+    return reverse('board:match_redo', args=[match.pk])
 
 
 def rewind_url(match):
@@ -172,6 +177,50 @@ class UndoTests(TestCase):
                       'server, can do that.', messages_of(response))
 
 
+class RedoTests(TestCase):
+    def setUp(self):
+        self.match, self.players = started_match()
+        self.host, self.other = self.players
+        self.client.force_login(self.host)
+
+    def test_the_host_can_redo_an_undo(self):
+        match = play_first(self.match, self.host)
+        match = undo.undo_last_action(match.pk, self.host, force=True)
+
+        response = self.client.post(redo_url(match), {})
+
+        self.assertEqual(response.status_code, 303)
+        match.refresh_from_db()
+        self.assertEqual(match.position, 1)
+        self.assertIn('Redone. The board follows.', messages_of(response))
+
+    def test_an_undo_after_a_redo_targets_the_redo(self):
+        match = play_first(self.match, self.host)
+        match = undo.undo_last_action(match.pk, self.host, force=True)
+        match = undo.redo_last_action(match.pk, self.host)
+
+        response = self.client.post(undo_url(match), {})
+
+        self.assertEqual(response.status_code, 303)
+        match.refresh_from_db()
+        self.assertEqual(match.position, 0)
+        self.assertEqual(match.actions.order_by('-seq').first().type, 'undo')
+
+    def test_selecting_a_future_position_redoes(self):
+        match = play_first(self.match, self.host)
+        match = play_first(match, match.active_seat.player)
+        match = undo.undo_last_action(match.pk, self.host, force=True)
+        match = undo.undo_last_action(match.pk, self.host, force=True)
+
+        response = self.client.post(rewind_url(match),
+                                    {'target_position': '2'})
+
+        self.assertEqual(response.status_code, 303)
+        match.refresh_from_db()
+        self.assertEqual(match.position, 2)
+        self.assertIn('Redone.', messages_of(response))
+
+
 class RewindTests(TestCase):
     def setUp(self):
         self.match, self.players = started_match()
@@ -199,7 +248,7 @@ class RewindTests(TestCase):
         self.assertEqual(response.status_code, 303)
         match.refresh_from_db()
         self.assertEqual(match.position, 1)
-        self.assertIn('That step is not behind the current position.',
+        self.assertIn('That step is not on the match history.',
                       messages_of(response))
 
     def test_a_garbled_target_is_refused(self):
@@ -258,5 +307,6 @@ class MethodTests(TestCase):
 
     def test_the_write_endpoints_reject_get(self):
         for url in (act_url(self.match), undo_url(self.match),
-                    rewind_url(self.match), pings_url(self.match)):
+                    redo_url(self.match), rewind_url(self.match),
+                    pings_url(self.match)):
             self.assertEqual(self.client.get(url).status_code, 405)

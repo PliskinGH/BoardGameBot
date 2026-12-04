@@ -12,7 +12,7 @@ from discordbot.cogs.manager import ManagerCog
 from discordbot.cogs.match import MatchCog, game_autocomplete, match_autocomplete
 from bgb_engine.examples.card_sample.definition import CardSampleGame
 from games.models import GuildGame, Match, MatchStatus, UndoPolicy
-from games.services import matches
+from games.services import matches, undo
 from tests.discordbot.fakes import (FakeChannel, FakeGuild, FakeInteraction,
                                     FakeRole, FakeThread, FakeUser,
                                     bot_match, discord_player, interaction_for,
@@ -536,6 +536,44 @@ class ForcedUndoTests(NoDiscordMixin, TransactionTestCase):
         interaction = interaction_for(self.players[1], self.match)
 
         run(MatchCog.undo, interaction, None, True, 'oops')
+
+        self.assertIn('Only the host',
+                      interaction.response.messages[0]['content'])
+
+
+class RedoCommandTests(NoDiscordMixin, TransactionTestCase):
+    def setUp(self):
+        self.match, self.players = bot_match()
+
+    def test_a_host_redoes_an_undo(self):
+        play_first(self.match, self.players[0])
+        undo.undo_last_action(self.match.pk, self.players[0], force=True)
+        interaction = interaction_for(self.players[0], self.match)
+
+        run(MatchCog.redo, interaction, None)
+
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.position, 1)
+        self.assertIn('Redone',
+                      interaction.response.messages[0]['content'])
+
+    def test_a_forced_redo_needs_a_reason(self):
+        play_first(self.match, self.players[0])
+        undo.undo_last_action(self.match.pk, self.players[0], force=True)
+        interaction = interaction_for(self.players[1], self.match)
+
+        run(MatchCog.redo, interaction, None, True, '')
+
+        self.assertIn('reason',
+                      interaction.response.messages[0]['content'])
+        self.assertFalse(self.match.actions.filter(type='redo').exists())
+
+    def test_a_guest_cannot_force_a_redo(self):
+        play_first(self.match, self.players[0])
+        undo.undo_last_action(self.match.pk, self.players[0], force=True)
+        interaction = interaction_for(self.players[1], self.match)
+
+        run(MatchCog.redo, interaction, None, True, 'oops')
 
         self.assertIn('Only the host',
                       interaction.response.messages[0]['content'])

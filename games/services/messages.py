@@ -5,10 +5,11 @@ from django.utils.translation import gettext_lazy as _
 from bgb_engine.base import IllegalAction
 from games.services.errors import (AlreadySeated, GameUnavailable,
                                    MatchClosed, MatchFull, NoMatch, NotAdmin,
-                                   NotASeat, NotHost, NothingToUndo,
-                                   NotYourAction, RulesUpgradeUnavailable,
-                                   SeatsOpen, StaleMatch, StaleRules,
-                                   ThreadOccupied, UndoForbidden, UnknownGame)
+                                   NotASeat, NotHost, NothingToRedo,
+                                   NothingToUndo, NotYourAction,
+                                   RulesUpgradeUnavailable, SeatsOpen,
+                                   StaleMatch, StaleRules, ThreadOccupied,
+                                   UndoForbidden, UnknownGame)
 
 
 def refusal_text(error: Exception) -> str:
@@ -38,6 +39,8 @@ def refusal_text(error: Exception) -> str:
         return str(_('Only a server manager can do that.'))
     if isinstance(error, NothingToUndo):
         return str(_('There is nothing to undo.'))
+    if isinstance(error, NothingToRedo):
+        return str(_('There is nothing to redo.'))
     if isinstance(error, NotYourAction):
         return str(_('That was not your action.'))
     if isinstance(error, StaleMatch):

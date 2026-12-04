@@ -202,8 +202,24 @@ class MatchUndoView(MatchWriteView):
         return self.back()
 
 
+class MatchRedoView(MatchWriteView):
+    """Redo the newest applied undo."""
+
+    def post(self, request: HttpRequest, *args: Any,
+             **kwargs: Any) -> HttpResponseBase:
+        try:
+            undo.redo_last_action(
+                self.match.pk, self.player(),
+                force='force' in request.POST,
+                reason=request.POST.get('reason', ''))
+        except (ServiceError, IllegalAction) as error:
+            return self.fail(error)
+        messages.success(request, _('Redone. The board follows.'))
+        return self.back()
+
+
 class MatchRewindView(MatchWriteView):
-    """Rewind back to an earlier step of the log."""
+    """Move the live position backward or forward in the history."""
 
     def post(self, request: HttpRequest, *args: Any,
              **kwargs: Any) -> HttpResponseBase:
@@ -211,15 +227,21 @@ class MatchRewindView(MatchWriteView):
             target = int(request.POST.get('target_position', ''))
         except (TypeError, ValueError):
             return self.fail(
-                UnknownStep('That step is not behind the current position.'))
+                UnknownStep('That step is not on the match history.'))
+        current = self.match.position
         try:
-            undo.rewind_to(
+            undo.go_to_position(
                 self.match.pk, target, self.player(),
                 force='force' in request.POST,
                 reason=request.POST.get('reason', ''))
         except (ServiceError, IllegalAction) as error:
             return self.fail(error)
-        messages.success(request, _('Rewound.'))
+        if target == current:
+            messages.success(request, _('Already there.'))
+        elif target < current:
+            messages.success(request, _('Rewound.'))
+        else:
+            messages.success(request, _('Redone.'))
         return self.back()
 
 

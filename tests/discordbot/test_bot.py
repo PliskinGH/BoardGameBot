@@ -46,8 +46,8 @@ class BotTests(NoDiscordMixin, SimpleTestCase):
         self.assertEqual(
             {command.name for command in groups['match'].commands},
             {'new', 'join', 'fill', 'leave', 'start', 'act', 'undo',
-             'private', 'hand', 'board', 'status', 'close', 'pings',
-             'upgrade'})
+             'redo', 'private', 'hand', 'board', 'status', 'close',
+             'pings', 'upgrade'})
         self.assertEqual(
             {command.name for command in groups['manager'].commands},
             {'add', 'remove', 'channel', 'ping', 'thread', 'public',

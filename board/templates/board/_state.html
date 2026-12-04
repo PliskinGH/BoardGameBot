@@ -43,7 +43,10 @@
       {% if can_play and match.position %}
       <div class="match-block" data-block>{% include 'board/_undo.html' %}</div>
       {% endif %}
-      {% if can_play and rewind_steps %}
+      {% if can_play and can_redo %}
+      <div class="match-block" data-block>{% include 'board/_redo.html' %}</div>
+      {% endif %}
+      {% if can_play and history_steps|length > 1 %}
       <div class="match-block" data-block>{% include 'board/_rewind.html' %}</div>
       {% endif %}
       {% if can_toggle_pings %}

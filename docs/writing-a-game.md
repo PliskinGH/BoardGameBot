@@ -215,7 +215,8 @@ def apply(self, ctx: Context, action: Action) -> Transition:
 ```
 
 Keep action ids stable. The host stores them in the action log and uses them to
-render panels and replay the match.
+render panels and replay the match. Do not use `undo` or `redo`: those are
+reserved for the host's history actions.
 
 ## Pending choices and out-of-turn actions
 

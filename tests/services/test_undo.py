@@ -8,8 +8,8 @@ from games.models import (Action, MatchStatus, OutboxMessage, OutboxStatus,
                           UndoPolicy)
 from core.services import permissions
 from games.services import actions, undo
-from games.services.errors import (NotHost, NothingToUndo, NotYourAction,
-                                   RewindTooLong,
+from games.services.errors import (NotHost, NothingToRedo, NothingToUndo,
+                                   NotYourAction, RedoTooLong, RewindTooLong,
                                    StaleMatch, UndoForbidden, UnknownStep)
 from tests.factories import play_first, started_match
 
@@ -92,6 +92,118 @@ class UndoTests(TestCase):
         match = undo.undo_last_action(match.pk, self.players[0], force=True)
         with self.assertRaises(NothingToUndo):
             undo.undo_last_action(match.pk, self.players[0], force=True)
+        self.assertEqual(undo.next_redo_position(match), 1)
+
+    def test_a_redo_restores_the_undone_action(self):
+        played = play_first(self.match, self.players[0])
+        after_state = played.state
+        match = undo.undo_last_action(played.pk, self.players[0], force=True)
+        match = undo.redo_last_action(match.pk, self.players[0])
+
+        self.assertEqual(match.version, 3)
+        self.assertEqual(match.position, 1)
+        self.assertEqual(match.state, after_state)
+        record = match.actions.get(seq=3)
+        self.assertEqual(record.type, 'redo')
+        self.assertEqual(record.payload, {'redoes': 2, 'action': 1})
+
+    def test_an_undo_of_a_redo_targets_the_redo_row(self):
+        before_state = self.match.state
+        played = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(played.pk, self.players[0], force=True)
+        match = undo.redo_last_action(match.pk, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0])
+
+        self.assertEqual(match.position, 0)
+        self.assertEqual(match.state, before_state)
+        record = match.actions.get(seq=4)
+        self.assertEqual(record.type, 'undo')
+        self.assertEqual(record.payload, {'undoes': 3, 'redo': 1})
+
+    def test_repeated_undo_steps_back(self):
+        match = play_first(self.match, self.players[0])
+        match = play_first(match, match.active_seat.player)
+
+        self.assertEqual(match.position, 2)
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        self.assertEqual(match.position, 1)
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        self.assertEqual(match.position, 0)
+
+    def test_redo_to_a_future_position_redoes_each_step(self):
+        match = play_first(self.match, self.players[0])
+        match = play_first(match, match.active_seat.player)
+        after_state = match.state
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+
+        self.assertEqual(match.position, 0)
+        match = undo.redo_to(match.pk, 2, self.players[0])
+        self.assertEqual(match.position, 2)
+        self.assertEqual(match.state, after_state)
+        redo_rows = match.actions.filter(type='redo').order_by('seq')
+        self.assertEqual([row.payload for row in redo_rows],
+                         [{'redoes': 4, 'action': 1},
+                          {'redoes': 3, 'action': 2}])
+
+    def test_a_new_action_clears_the_redo_stack(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+
+        self.assertIsNotNone(undo.next_redo_position(match))
+        match = play_first(match, match.active_seat.player)
+        self.assertIsNone(undo.next_redo_position(match))
+
+    def test_another_players_undo_needs_force_to_redo(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+
+        with self.assertRaises(NotYourAction):
+            undo.redo_last_action(match.pk, self.players[1])
+        with self.assertRaises(NotHost):
+            undo.redo_last_action(match.pk, self.players[1], force=True)
+
+    def test_a_server_manager_can_force_a_redo(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        permissions.grant_manager(self.match.guild, self.players[1])
+
+        match = undo.redo_last_action(match.pk, self.players[1], force=True,
+                                      reason='restore')
+
+        self.assertEqual(match.position, 1)
+        self.assertEqual(match.actions.get(seq=3).result,
+                         {'forced': True, 'reason': 'restore'})
+
+    def test_redo_without_an_undo_is_refused(self):
+        with self.assertRaises(NothingToRedo):
+            undo.redo_last_action(self.match.pk, self.players[0])
+
+    def test_redo_to_an_unknown_position_is_refused(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+
+        with self.assertRaises(UnknownStep):
+            undo.redo_to(match.pk, 9, self.players[0])
+
+    def test_redo_is_bounded(self):
+        match = play_first(self.match, self.players[0])
+        match = play_first(match, match.active_seat.player)
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+
+        with self.assertRaises(RedoTooLong):
+            undo.redo_to(match.pk, 2, self.players[0], limit=1)
+        match.refresh_from_db()
+        self.assertEqual(match.version, 4)
+
+    def test_a_redo_notifies_once(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        with mock.patch('games.services.undo.notifier.game_changed') as changed:
+            with self.captureOnCommitCallbacks(execute=True):
+                undo.redo_last_action(match.pk, self.players[0])
+        changed.assert_called_once_with(match.pk, 3)
 
     def test_the_all_policy_lets_a_player_undo_a_reveal(self):
         match, players = started_match(undo_policy=UndoPolicy.ALL)

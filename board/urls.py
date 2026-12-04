@@ -14,6 +14,8 @@ urlpatterns = [
          name='match_act'),
     path('matches/<int:pk>/undo/', views.MatchUndoView.as_view(),
          name='match_undo'),
+    path('matches/<int:pk>/redo/', views.MatchRedoView.as_view(),
+         name='match_redo'),
     path('matches/<int:pk>/rewind/', views.MatchRewindView.as_view(),
          name='match_rewind'),
     path('matches/<int:pk>/pings/', views.MatchPingsView.as_view(),

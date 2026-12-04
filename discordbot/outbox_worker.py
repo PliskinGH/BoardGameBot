@@ -7,7 +7,7 @@ import discord
 from discord.ext import commands
 
 from games.models import Match, MatchStatus, OutboxMessage
-from games.services import guild_games, matches, outbox
+from games.services import guild_games, matches, outbox, undo
 from games.services.contexts import definition_for
 from games.services.log import BOARD_LIMIT, entries as log_entries
 from games.services.projections import render_model, summary
@@ -163,7 +163,8 @@ async def deliver(bot: commands.Bot, message: OutboxMessage) -> None:
     channel_id = await _delivery_channel(bot, match)
     if message.kind == outbox.BOARD_UPDATE:
         embed = await db.run_db(_board_embed, match)
-        view = views.board_view(match)
+        redo = await db.run_db(undo.next_redo_position, match) is not None
+        view = views.board_view(match, can_redo=redo)
         needed = await db.run_db(views.needed_seats, match)
         previous = set(match.last_needed_seats or [])
         new = needed - previous

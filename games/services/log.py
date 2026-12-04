@@ -33,8 +33,14 @@ def entries(match: Match, limit: int = DEFAULT_LIMIT) -> list[dict[str, Any]]:
 def _fallback(action: Action) -> str | Promise:
     """Describe an action the engine wrote no log line for."""
     if action.type == 'undo':
+        if 'redo' in action.payload:
+            return _('Undid the redo of step %(seq)s.') % {
+                'seq': action.payload.get('redo', '?')}
         return _('Undid step %(seq)s.') % {
             'seq': action.payload.get('undoes', '?')}
+    if action.type == 'redo':
+        return _('Redid step %(seq)s.') % {
+            'seq': action.payload.get('action', '?')}
     if action.type == 'close_match':
         return _('Closed the match.')
     if action.type == 'rules_upgrade':

@@ -340,6 +340,28 @@ class MatchCog(commands.Cog):
             return
         await views.undo_match(interaction, row.pk, force=force, reason=reason)
 
+    @match.command(name='redo',
+                   description='Redo the newest action undone at the table.')
+    @app_commands.guild_only()
+    @app_commands.describe(
+        match='The match to redo in.',
+        force='Hosts and managers only: redo an action you did not undo.',
+        reason='Why a forced redo is needed.')
+    @app_commands.autocomplete(match=match_autocomplete)
+    async def redo(self, interaction: discord.Interaction,
+                   match: str | None = None, force: bool = False,
+                   reason: str = '') -> None:
+        """Redo the newest applied undo, within the match's policy."""
+        row = await self._match(interaction, match)
+        if row is None:
+            return
+        if force and not reason.strip():
+            await replies.reply(interaction,
+                                content=str(_('Give a reason for a forced '
+                                              'redo.')))
+            return
+        await views.redo_match(interaction, row.pk, force=force, reason=reason)
+
     @match.command(name='private',
                    description='Show the information only you may see.')
     @app_commands.guild_only()

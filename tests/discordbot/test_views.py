@@ -10,7 +10,7 @@ from django.test import (SimpleTestCase, TestCase, TransactionTestCase,
 
 from discordbot import views
 from games.models import MatchStatus
-from games.services import matches
+from games.services import matches, undo
 from bgb_engine.base import ActionOption, Param, RenderModel
 from games.services.errors import UndoForbidden
 from games.services.messages import refusal_text
@@ -32,6 +32,7 @@ class CustomIdTests(NoDiscordMixin, SimpleTestCase):
         ids = [views.board_id(MAX_PK, 'act'),
                views.board_id(MAX_PK, 'hand'),
                views.board_id(MAX_PK, 'undo'),
+               views.board_id(MAX_PK, 'redo'),
                views.panel_id(MAX_PK, token, NONCE, 'do', 999),
                views.panel_id(MAX_PK, token, NONCE, 'pick', 999, 999),
                views.panel_id(MAX_PK, token, NONCE, 'form', 999)]
@@ -287,6 +288,23 @@ class BoardViewTests(NoDiscordMixin, TestCase):
 
         self.assertNotIn('Private info', labels)
 
+    def test_an_active_board_offers_redo_when_an_undo_exists(self):
+        match, players = bot_match()
+        match = play_first(match, players[0])
+        match = undo.undo_last_action(match.pk, players[0], force=True)
+
+        labels = [item.item.label for item in
+                  views.board_view(match, can_redo=True).children]
+
+        self.assertIn('Redo', labels)
+
+    def test_an_active_board_has_no_redo_without_an_undo(self):
+        match, _players = bot_match()
+
+        labels = [item.item.label for item in views.board_view(match).children]
+
+        self.assertNotIn('Redo', labels)
+
 
 class BoardButtonTests(NoDiscordMixin, TransactionTestCase):
     def test_the_join_button_seats_the_caller_with_their_server_name(self):
@@ -499,6 +517,19 @@ class UndoPanelTests(NoDiscordMixin, TransactionTestCase):
 
         self.assertIn('Undone', interaction.response.messages[0]['content'])
 
+
+class RedoPanelTests(NoDiscordMixin, TransactionTestCase):
+    def test_redo_restores_the_undone_action(self):
+        match, players = bot_match()
+        play_first(match, match.active_seat.player)
+        undo.undo_last_action(match.pk, players[0], force=True)
+        interaction = interaction_for(players[0], match)
+
+        asyncio.run(views.redo_match(interaction, match.pk))
+
+        match.refresh_from_db()
+        self.assertEqual(match.position, 1)
+        self.assertIn('Redone', interaction.response.messages[0]['content'])
 
 
 class ParameterOptionTests(NoDiscordMixin, TransactionTestCase):

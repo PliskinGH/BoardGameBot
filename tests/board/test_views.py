@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from board import queries
 from games.models import GuildGame
-from games.services import actions, matches
+from games.services import actions, matches, undo
 from games.services.projections import render_model
 from tests.factories import (make_guild, make_player, play_first,
                              started_match)
@@ -153,14 +153,14 @@ class MatchPageTests(TestCase):
         self.assertLess(content.index('data-board-column'),
                         content.index('data-side-column'))
 
-    def test_the_moves_undo_and_rewind_blocks_come_before_seats(self):
+    def test_the_moves_undo_and_history_blocks_come_before_seats(self):
         match = play_first(self.match, self.players[0])
 
         content = self.client.get(match_url(match)).content.decode()
 
         self.assertLess(content.index('Your actions'), content.index('Undo'))
-        self.assertLess(content.index('Undo'), content.index('Rewind'))
-        self.assertLess(content.index('Rewind'), content.index('Seats'))
+        self.assertLess(content.index('Undo'), content.index('History'))
+        self.assertLess(content.index('History'), content.index('Seats'))
 
     def test_the_layout_script_loads_after_realtime(self):
         content = self.client.get(match_url(self.match)).content.decode()
@@ -322,6 +322,45 @@ class MatchPageTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response['X-Match-Version'],
                          str(self.match.version))
+
+
+class HistoryTests(TestCase):
+    def setUp(self):
+        self.match, self.players = started_match()
+
+    def test_history_lists_past_and_future_positions(self):
+        match = play_first(self.match, self.players[0])
+        match = play_first(match, match.active_seat.player)
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+
+        steps = queries.history_steps(match)
+
+        self.assertEqual([step['position'] for step in steps], [0, 1, 2])
+        self.assertEqual([step['position'] for step in steps
+                          if step['current']], [1])
+        self.assertEqual([step['position'] for step in steps
+                          if step['future']], [2])
+
+    def test_history_skips_an_abandoned_branch(self):
+        match = play_first(self.match, self.players[0])
+        match = play_first(match, match.active_seat.player)
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        match = play_first(match, match.active_seat.player)
+
+        steps = queries.history_steps(match)
+
+        self.assertEqual([step['position'] for step in steps], [0, 1, 4])
+        self.assertFalse(any(step['future'] for step in steps))
+
+    def test_the_page_offers_redo_after_an_undo(self):
+        match = play_first(self.match, self.players[0])
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+        self.client.force_login(self.players[0])
+
+        content = self.client.get(match_url(match)).content.decode()
+
+        self.assertIn('Redo', content)
+        self.assertIn('History', content)
 
 
 class GridBoardTests(TestCase):

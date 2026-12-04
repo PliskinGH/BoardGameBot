@@ -5,10 +5,13 @@ from typing import Any
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 
 from core.models import Player
 from bgb_engine.base import Param, RenderModel
-from games.models import Action, Match, MatchStatus
+from games.constants import MAX_REWIND
+from games.models import Action, ActionSnapshot, Match, MatchStatus
+from games.services import undo
 from games.services.guild_games import game_settings
 from games.services.log import WEB_LIMIT
 from games.services.matches import game_name, match_title
@@ -16,8 +19,6 @@ from games.services.permissions import may_manage
 from games.services.projections import render_model, summary, viewer_position
 
 from .renderers import graph, grid, log, seats, standings, zones
-
-REWIND_STEP_LIMIT = 20
 
 
 def current_player(request: HttpRequest) -> Player | None:
@@ -48,6 +49,7 @@ def state_context(match: Match, player: Player | None,
     position = viewer_position(match, player)
     can_play = position is not None and match.status == MatchStatus.ACTIVE
     manager = may_manage(match, player) if player is not None else False
+    future_positions = undo.redo_positions(match) if can_play else []
     return {
         'match': match,
         'game_name': name,
@@ -59,12 +61,14 @@ def state_context(match: Match, player: Player | None,
         'is_finished': finished,
         'viewer_position': position,
         'can_play': can_play,
+        'can_redo': bool(future_positions),
         'may_manage': manager,
         'turn_pings': match.turn_pings,
         'pings_url': reverse('board:match_pings', args=[match.pk]),
         'can_toggle_pings': manager and not finished,
         'action_forms': action_forms(model),
-        'rewind_steps': rewind_steps(match) if can_play else [],
+        'history_steps': (history_steps(match, future_positions)
+                          if can_play else []),
         'setup_seats': seats.setup_rows(match),
         'seats': seats.rows(model),
         'graph': graph.rows(model),
@@ -105,27 +109,49 @@ def param_choices(model: RenderModel, param: Param) -> list[tuple[Any, str]]:
     return choices
 
 
-def rewind_steps(match: Match) -> list[tuple[int, str]]:
-    """Return the positions behind the live one a rewind may target."""
-    steps: list[tuple[int, str]] = []
-    seen: set[int] = set()
+def history_steps(match: Match,
+                  future_positions: list[int] | None = None
+                  ) -> list[dict[str, Any]]:
+    """Return every position the history picker may target, oldest first."""
+    previous = dict(
+        ActionSnapshot.objects.filter(action__match=match)
+        .values_list('action__seq', 'data__position'))
+    positions = [match.position]
     position = match.position
-    while position > 0 and len(steps) < REWIND_STEP_LIMIT:
-        action = (Action.objects.select_related('snapshot')
-                  .filter(match=match, seq=position).first())
-        if action is None or not hasattr(action, 'snapshot'):
+    while position > 0 and len(positions) <= MAX_REWIND:
+        prior = previous.get(position)
+        if not isinstance(prior, int) or prior in positions:
             break
-        previous = action.snapshot.data.get('position')
-        if previous is None or previous in seen:
-            break
-        seen.add(previous)
-        steps.append((previous, f'#{previous} {_step_label(action)}'))
-        position = previous
-    return steps
+        positions.append(prior)
+        position = prior
+    past = list(reversed(positions))
+    if future_positions is None:
+        future_positions = undo.redo_positions(match)
+    future = [step for step in future_positions
+              if step > match.position][:MAX_REWIND]
+    chain = past + future
+
+    actions = {action.seq: action
+               for action in Action.objects.filter(match=match,
+                                                   seq__in=chain)}
+    rows: list[dict[str, Any]] = []
+    for target in chain:
+        action = actions.get(target)
+        if target == 0 or action is None:
+            label = str(_('Setup'))
+        else:
+            label = _step_label(action)
+        rows.append({
+            'position': target,
+            'label': f'#{target} {label}',
+            'current': target == match.position,
+            'future': target > match.position,
+        })
+    return rows
 
 
 def _step_label(action: Action) -> str:
-    """Describe the action a rewind step would undo."""
+    """Describe the state after an action."""
     stored = action.result.get('log', [])
     if stored:
         return str(stored[0].get('text', ''))

@@ -46,6 +46,10 @@ class NothingToUndo(ServiceError):
     """The match has no action to undo."""
 
 
+class NothingToRedo(ServiceError):
+    """The match has no undo row to redo."""
+
+
 class NotYourAction(ServiceError):
     """The live action belongs to another player."""
 
@@ -56,6 +60,10 @@ class UnknownStep(ServiceError):
 
 class RewindTooLong(ServiceError):
     """The requested rewind walks back too many actions."""
+
+
+class RedoTooLong(ServiceError):
+    """The requested redo walks forward too many actions."""
 
 
 class UndoForbidden(ServiceError):

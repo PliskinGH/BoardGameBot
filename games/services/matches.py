@@ -18,7 +18,7 @@ from ..constants import MATCH_NAME_MAX_LENGTH, MATCH_SEED_BITS
 from .contexts import (context_for, definition_for, definition_for_slug,
                        seat_refs)
 from .errors import (AlreadySeated, MatchClosed, MatchFull, NotASeat,
-                     SeatsOpen, ThreadOccupied)
+                     SeatsOpen, ThreadOccupied, UnknownGame)
 from .outbox import MATCH_STARTED, enqueue
 from .permissions import require_admin, require_host
 from .snapshots import capture
@@ -127,6 +127,14 @@ def remember_seat_name(match_id: int, player: Player,
     if changed:
         Seat.objects.bulk_update(changed, ['display_name'])
     return seats[0]
+
+
+def game_name(match: Match) -> str:
+    """Return the display name of the match's game, or its slug."""
+    try:
+        return definition_for(match).name
+    except UnknownGame:
+        return match.slug
 
 
 def match_title(match: Match, game_name: str) -> str:

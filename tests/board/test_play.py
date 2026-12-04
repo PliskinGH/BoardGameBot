@@ -9,23 +9,19 @@ from tests.factories import make_player, play_first, started_match
 
 
 def act_url(match):
-    return reverse('board:match_act',
-                   args=[match.guild.discord_id, match.pk])
+    return reverse('board:match_act', args=[match.pk])
 
 
 def undo_url(match):
-    return reverse('board:match_undo',
-                   args=[match.guild.discord_id, match.pk])
+    return reverse('board:match_undo', args=[match.pk])
 
 
 def rewind_url(match):
-    return reverse('board:match_rewind',
-                   args=[match.guild.discord_id, match.pk])
+    return reverse('board:match_rewind', args=[match.pk])
 
 
 def pings_url(match):
-    return reverse('board:match_pings',
-                   args=[match.guild.discord_id, match.pk])
+    return reverse('board:match_pings', args=[match.pk])
 
 
 def first_move(match, player):
@@ -126,8 +122,7 @@ class ActTests(TestCase):
     def test_a_post_without_csrf_is_refused(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.players[0])
-        client.get(reverse('board:match',
-                           args=[self.match.guild.discord_id, self.match.pk]))
+        client.get(reverse('board:match', args=[self.match.pk]))
         token = client.cookies['csrftoken'].value
         data = first_move(self.match, self.players[0])
 

@@ -10,7 +10,7 @@
 <nav aria-label="{% translate 'Breadcrumb' %}">
   <ol class="breadcrumb">
     <li class="breadcrumb-item">
-      <a href="{% url 'board:index' %}">{% translate "Your matches" %}</a>
+      <a href="{% url 'core:matches' %}">{% translate "Your matches" %}</a>
     </li>
     <li class="breadcrumb-item active" aria-current="page">{{ match_title }}</li>
   </ol>
@@ -29,5 +29,5 @@
   {% translate "The match still exists. Install the game package to open it again; other matches are unaffected." %}
 </p>
 
-<a class="btn btn-outline-secondary" href="{% url 'board:index' %}">{% translate "Back to your matches" %}</a>
+<a class="btn btn-outline-secondary" href="{% url 'core:matches' %}">{% translate "Back to your matches" %}</a>
 {% endblock %}

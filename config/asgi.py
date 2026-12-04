@@ -23,7 +23,7 @@ from board.consumers import MatchConsumer
 
 websocket_urlpatterns: list[Any] = [
     re_path(
-        r'^ws/g/(?P<guild_id>\d+)/matches/(?P<pk>\d+)/$',
+        r'^ws/matches/(?P<pk>\d+)/$',
         MatchConsumer.as_asgi(),  # type: ignore[arg-type]
     ),
 ]

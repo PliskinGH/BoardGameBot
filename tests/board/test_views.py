@@ -3,13 +3,11 @@
 from unittest import mock
 
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from board import queries
-from core import discord_api
-from core.services import permissions
 from games.models import GuildGame
 from games.services import actions, matches
 from games.services.projections import render_model
@@ -19,13 +17,12 @@ from tests.factories import (make_guild, make_player, play_first,
 
 def match_url(match):
     """Return the page of ``match``."""
-    return reverse('board:match', args=[match.guild.discord_id, match.pk])
+    return reverse('board:match', args=[match.pk])
 
 
 def state_url(match):
     """Return the polling fragment of ``match``."""
-    return reverse('board:match_state',
-                   args=[match.guild.discord_id, match.pk])
+    return reverse('board:match_state', args=[match.pk])
 
 
 def mark_hand(match, position, label):
@@ -107,17 +104,9 @@ class MatchAccessTests(TestCase):
         self.assertNotContains(fragment, 'ZEBRA')
         self.assertNotContains(fragment, 'UNICORN')
 
-    def test_another_servers_match_is_not_found(self):
-        self.client.force_login(self.players[0])
-        url = reverse('board:match',
-                      args=[self.match.guild.discord_id + 1, self.match.pk])
-
-        self.assertEqual(self.client.get(url).status_code, 404)
-
     def test_an_unknown_match_is_not_found(self):
         self.client.force_login(self.players[0])
-        url = reverse('board:match',
-                      args=[self.match.guild.discord_id, self.match.pk + 1])
+        url = reverse('board:match', args=[self.match.pk + 1])
 
         self.assertEqual(self.client.get(url).status_code, 404)
 
@@ -313,15 +302,6 @@ class MatchPageTests(TestCase):
         other = self.client.get(match_url(self.match))
         self.assertNotContains(other, 'Swap counters with which seat?')
 
-    def test_the_home_page_lists_a_match_without_its_game(self):
-        self.match.slug = 'missing-game'
-        self.match.save(update_fields=['slug'])
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'missing-game')
-
     def test_the_match_page_explains_an_uninstalled_game(self):
         self.match.slug = 'missing-game'
         self.match.save(update_fields=['slug'])
@@ -455,8 +435,7 @@ class MatchStateTests(TestCase):
             guild=guild, channel_id=1, slug='card-sample-game',
             player=self.players[0], options={'deck_rounds': 1})
         self.client.force_login(self.players[0])
-        url = reverse('board:match_state',
-                      args=[guild.discord_id, waiting.pk])
+        url = reverse('board:match_state', args=[waiting.pk])
 
         response = self.client.get(url, {'since': waiting.version})
 
@@ -477,146 +456,6 @@ class QueryCostTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return len(captured)
 
-
-
-class IndexServerTests(TestCase):
-    def setUp(self):
-        self.guild = make_guild(discord_id=11, name='Alpha')
-        self.player = make_player('webuser')
-        self.client.force_login(self.player)
-        self.bot_guilds_patch = mock.patch.object(
-            discord_api, 'bot_guild_ids', return_value=None)
-        self.bot_guilds = self.bot_guilds_patch.start()
-        self.addCleanup(self.bot_guilds_patch.stop)
-
-    def _session(self, guilds):
-        session = self.client.session
-        session[discord_api.GUILDS_SESSION_KEY] = guilds
-        session.save()
-
-    @override_settings(DISCORD_CLIENT_ID='client-id')
-    def test_a_managed_server_gets_an_invite(self):
-        self._session([{'id': 11, 'name': 'Alpha',
-                        'permissions': discord_api.MANAGE_GUILD}])
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Alpha')
-        self.assertContains(response, 'Settings')
-        self.assertContains(response, 'Invite the bot')
-        self.assertContains(response, 'guild_id=11')
-        self.assertContains(response, str(discord_api.BOT_PERMISSIONS))
-
-    def test_a_server_the_player_does_not_manage_gets_none(self):
-        self._session([{'id': 12, 'name': 'Beta', 'permissions': 0}])
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertNotContains(response, 'guild_id=12')
-        self.assertNotContains(response, 'Beta')
-        self.assertContains(response, 'You manage no server')
-
-    def test_a_server_the_bot_uses_is_marked(self):
-        self._session([{'id': 11, 'name': 'Alpha',
-                        'permissions': discord_api.MANAGE_GUILD}])
-        self.bot_guilds.return_value = {11}
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Bot added')
-        self.assertNotContains(response, 'Invite the bot')
-
-    @override_settings(DISCORD_CLIENT_ID='client-id')
-    def test_a_server_without_the_bot_still_gets_an_invite(self):
-        self._session([{'id': 11, 'name': 'Alpha',
-                        'permissions': discord_api.MANAGE_GUILD}])
-        self.bot_guilds.return_value = set()
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Invite the bot')
-        self.assertContains(response, 'guild_id=11')
-
-    def test_the_matches_section_comes_before_the_servers_section(self):
-        content = self.client.get(reverse('board:index')).content.decode()
-
-        self.assertLess(content.index('Your matches'),
-                        content.index('Your servers'))
-
-    def test_an_old_session_is_told_to_log_in_again(self):
-        self._session([])
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Log out and back in')
-
-    @override_settings(DISCORD_CLIENT_ID=None)
-    def test_an_unconfigured_bot_shows_no_invite(self):
-        self._session([{'id': 11, 'name': 'Alpha',
-                        'permissions': discord_api.MANAGE_GUILD}])
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertNotContains(response, 'oauth2/authorize')
-        self.assertContains(response, 'Alpha')
-
-    def test_a_match_row_uses_the_game_name(self):
-        matches.create_match(guild=self.guild, channel_id=1,
-                             slug='card-sample-game', player=self.player,
-                             options={'deck_rounds': 1})
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Card Sample Game')
-        self.assertNotContains(response, 'card-sample-game #')
-
-    def test_a_guardian_manager_sees_the_server(self):
-        permissions.grant_manager(self.guild, self.player)
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Alpha')
-        self.assertContains(response, 'Bot added')
-        self.assertNotContains(response, 'Log out and back in')
-
-    def test_a_guardian_manager_does_not_see_another_server(self):
-        other = make_guild(discord_id=12, name='Beta')
-        permissions.grant_manager(other, self.player)
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Beta')
-        self.assertNotContains(response, 'Alpha')
-
-    def test_the_same_server_is_listed_once(self):
-        self._session([{'id': 11, 'name': 'Alpha',
-                        'permissions': discord_api.MANAGE_GUILD}])
-        permissions.grant_manager(self.guild, self.player)
-
-        content = self.client.get(reverse('board:index')).content.decode()
-
-        self.assertEqual(content.count('Alpha'), 1)
-
-    def test_a_superuser_sees_every_known_server(self):
-        make_guild(discord_id=12, name='Beta')
-        self.player.is_superuser = True
-        self.player.save(update_fields=['is_superuser'])
-
-        response = self.client.get(reverse('board:index'))
-
-        self.assertContains(response, 'Alpha')
-        self.assertContains(response, 'Beta')
-
-    def test_the_servers_are_sorted_by_name(self):
-        self._session([
-            {'id': 11, 'name': 'Zulu',
-             'permissions': discord_api.MANAGE_GUILD},
-            {'id': 12, 'name': 'alpha',
-             'permissions': discord_api.MANAGE_GUILD}])
-
-        content = self.client.get(reverse('board:index')).content.decode()
-
-        self.assertLess(content.index('alpha'), content.index('Zulu'))
 
 
 class PendingPromptOrderTests(TestCase):

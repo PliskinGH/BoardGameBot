@@ -9,11 +9,9 @@ from django.urls import reverse
 from core.models import Player
 from bgb_engine.base import Param, RenderModel
 from games.models import Action, Match, MatchStatus
-from games.services.contexts import definition_for
-from games.services.errors import UnknownGame
 from games.services.guild_games import game_settings
 from games.services.log import WEB_LIMIT
-from games.services.matches import match_title
+from games.services.matches import game_name, match_title
 from games.services.permissions import may_manage
 from games.services.projections import render_model, summary, viewer_position
 
@@ -28,20 +26,12 @@ def current_player(request: HttpRequest) -> Player | None:
     return user if isinstance(user, Player) else None
 
 
-def match_for_display(discord_guild_id: int, pk: int) -> Match:
-    """Return the match, refusing another server's match or an unknown one."""
+def match_for_display(pk: int) -> Match:
+    """Return the match, or raise a 404 when it is unknown."""
     return get_object_or_404(
         Match.objects.select_related('guild', 'active_seat__player')
                      .prefetch_related('seats__player'),
-        pk=pk, guild__discord_id=discord_guild_id)
-
-
-def game_name(match: Match) -> str:
-    """Return the display name of the match's game, or its slug."""
-    try:
-        return definition_for(match).name
-    except UnknownGame:
-        return match.slug
+        pk=pk)
 
 
 def public_display(match: Match) -> bool:
@@ -71,8 +61,7 @@ def state_context(match: Match, player: Player | None,
         'can_play': can_play,
         'may_manage': manager,
         'turn_pings': match.turn_pings,
-        'pings_url': reverse('board:match_pings',
-                             args=[match.guild.discord_id, match.pk]),
+        'pings_url': reverse('board:match_pings', args=[match.pk]),
         'can_toggle_pings': manager and not finished,
         'action_forms': action_forms(model),
         'rewind_steps': rewind_steps(match) if can_play else [],

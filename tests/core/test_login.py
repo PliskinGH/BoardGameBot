@@ -54,10 +54,10 @@ class LoginTests(NoNetworkMixin, TestCase):
 
     def test_connect_keeps_a_safe_next(self):
         self.client.get(reverse('core:discord_connect'),
-                        {'next': '/g/7/matches/1/'})
+                        {'next': '/matches/1/'})
 
         self.assertEqual(self.client.session[discord_api.NEXT_SESSION_KEY],
-                         '/g/7/matches/1/')
+                         '/matches/1/')
 
     def test_connect_drops_a_next_on_another_site(self):
         self.client.get(reverse('core:discord_connect'),
@@ -73,7 +73,7 @@ class LoginTests(NoNetworkMixin, TestCase):
             response = self.client.get(reverse('core:discord_callback'),
                                        {'code': 'abc', 'state': 'state-1'})
 
-        self.assertRedirects(response, reverse('board:index'),
+        self.assertRedirects(response, reverse('core:home'),
                              fetch_redirect_response=False)
         player = Player.objects.get(discord_user_id=42)
         self.assertEqual(player.discord_name, 'hostie')
@@ -101,17 +101,17 @@ class LoginTests(NoNetworkMixin, TestCase):
             response = self.client.get(reverse('core:discord_callback'),
                                        {'code': 'abc', 'state': 'state-1'})
 
-        self.assertRedirects(response, reverse('board:index'),
+        self.assertRedirects(response, reverse('core:home'),
                              fetch_redirect_response=False)
 
     def test_callback_returns_to_the_page_the_login_asked_for(self):
-        self._start('state-1', next_url='/g/7/matches/1/')
+        self._start('state-1', next_url='/matches/1/')
         with mock.patch.object(discord_api, 'fetch_discord_identity',
                                return_value=IDENTITY):
             response = self.client.get(reverse('core:discord_callback'),
                                        {'code': 'abc', 'state': 'state-1'})
 
-        self.assertEqual(response['Location'], '/g/7/matches/1/')
+        self.assertEqual(response['Location'], '/matches/1/')
 
     def test_callback_refuses_a_bad_state(self):
         self._start('state-1')

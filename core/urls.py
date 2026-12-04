@@ -8,6 +8,8 @@ from . import views
 app_name = 'core'
 
 urlpatterns = [
+    path('', views.HomeView.as_view(), name='home'),
+    path('matches/', views.MatchListView.as_view(), name='matches'),
     path('login/', views.LoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('discord/connect/', views.DiscordConnectView.as_view(),

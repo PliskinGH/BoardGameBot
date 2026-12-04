@@ -42,6 +42,6 @@ class SettingsTests(SimpleTestCase):
 
     def test_the_login_routes_are_named_urls(self):
         self.assertEqual(settings.LOGIN_URL, 'core:login')
-        self.assertEqual(settings.LOGIN_REDIRECT_URL, 'board:index')
+        self.assertEqual(settings.LOGIN_REDIRECT_URL, 'core:home')
         self.assertEqual(settings.LOGOUT_REDIRECT_URL, 'core:login')
 

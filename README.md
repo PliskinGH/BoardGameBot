@@ -55,8 +55,8 @@ A manager who is still a Discord server administrator keeps the permission: remo
 
 Log in with Discord to see:
 
-- the matches you hold a seat in;
-- the servers you manage, with settings and invite buttons.
+- a home page listing the servers you manage, with settings and invite buttons;
+- a separate Matches page listing the matches you hold a seat in.
 
 The server settings page lets a manager choose the default channel, the role pinged when a match opens, and whether new matches use a thread. The same defaults are available through `/manager channel`, `/manager ping` and `/manager thread`.
 

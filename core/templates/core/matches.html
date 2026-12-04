@@ -1,0 +1,33 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+
+{% block meta %}
+{% translate "Your matches" as page_title %}
+{% translate "The matches you hold a seat in." as description %}
+{% include 'core/meta.html' with page_title=page_title description=description site_title=site_title %}
+{% endblock %}
+
+{% block content %}
+<section>
+  <h1 class="h4 mb-3">{% translate "Your matches" %}</h1>
+  {% if matches %}
+  <div class="list-group">
+    {% for row in matches %}
+    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2"
+       href="{% url 'board:match' row.match.pk %}">
+      <span>
+        <span class="fw-semibold">{{ row.match.guild.name }}</span>
+        <span class="text-body-secondary">: {{ row.match_title }}</span>
+      </span>
+      <span class="badge text-bg-secondary">{{ row.match.get_status_display }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-body-secondary mb-0">
+    {% translate "You hold no seat in a match yet. Matches are opened from Discord." %}
+  </p>
+  {% endif %}
+  {% include 'core/_pagination.html' %}
+</section>
+{% endblock %}

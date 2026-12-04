@@ -19,11 +19,11 @@ GROUP_REFRESH_SECONDS = 30
 GROUP_REFRESH_TIMEOUT = 10
 
 
-def _can_connect(guild_id: int, match_pk: int, user: Any) -> bool:
+def _can_connect(match_pk: int, user: Any) -> bool:
     """Check public visibility or authentication without exposing match data."""
     match = (
         Match.objects.select_related('guild')
-        .filter(pk=match_pk, guild__discord_id=guild_id)
+        .filter(pk=match_pk)
         .first()
     )
     if match is None:
@@ -41,9 +41,8 @@ class MatchConsumer(AsyncJsonWebsocketConsumer):
     _heartbeat: asyncio.Task[None] | None = None
 
     async def connect(self) -> None:
-        guild_id = int(self.scope['url_route']['kwargs']['guild_id'])
         pk = int(self.scope['url_route']['kwargs']['pk'])
-        if not await _can_connect_async(guild_id, pk, self.scope['user']):
+        if not await _can_connect_async(pk, self.scope['user']):
             await self.close(code=4404)
             return
 

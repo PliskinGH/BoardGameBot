@@ -31,12 +31,12 @@ class BoardEmbedTests(TestCase):
 
         embed = embeds.board_embed(
             self.match, render_model(self.match, None), 'Card Sample Game',
-            web_url='https://example.test/g/1/matches/1/')
+            web_url='https://example.test/matches/1/')
 
         text = embed_text(embed)
         self.assertNotIn('ZEBRA', text)
         self.assertIn('Seats', text)
-        self.assertEqual(embed.url, 'https://example.test/g/1/matches/1/')
+        self.assertEqual(embed.url, 'https://example.test/matches/1/')
 
     def test_the_title_uses_the_match_name(self):
         self.match.name = 'Friday table'

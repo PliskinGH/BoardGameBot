@@ -14,9 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.generic import TemplateView
 
 from bgb_engine.base import IllegalAction
-from core import discord_api
-from core.services import permissions
-from core.models import Guild, Player
+from core.models import Player
 from games.models import Match, MatchStatus
 from games.services import actions, matches, undo
 from games.services.errors import (NotASeat, ServiceError, UnknownGame,
@@ -26,65 +24,6 @@ from games.services.messages import refusal_text
 from games.services.projections import render_model, viewer_position
 
 from . import queries
-from .constants import RECENT_MATCHES_LIMIT
-
-
-@method_decorator(never_cache, name='dispatch')
-class IndexView(LoginRequiredMixin, TemplateView):
-    """List the matches the logged in player holds a seat in."""
-
-    template_name = 'board/index.html'
-
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        context = super().get_context_data(**kwargs)
-        context.update(self._guilds())
-        player = queries.current_player(self.request)
-        if player is None:
-            context['matches'] = []
-            return context
-        rows = (Match.objects.filter(seats__player=player)
-                .select_related('guild').distinct()[:RECENT_MATCHES_LIMIT])
-        context['matches'] = [
-            {'match': match, 'game_name': queries.game_name(match),
-             'match_title': match_title(match, queries.game_name(match))}
-            for match in rows]
-        return context
-
-    def _guilds(self) -> dict[str, Any]:
-        """Return the servers the player manages, with their invite links."""
-        guilds = discord_api.session_guilds(self.request.session)
-        session_rows = {int(guild['id']): guild for guild in guilds
-                        if discord_api.manages_guild(guild)}
-        player = queries.current_player(self.request)
-        granted = ({guild.discord_id: guild
-                    for guild in permissions.managed_guilds(player)}
-                   if player is not None else {})
-        known = ({guild.discord_id: guild
-                  for guild in Guild.objects.filter(
-                      discord_id__in=session_rows.keys())}
-                 if session_rows else {})
-        managed_ids = set(session_rows) | set(granted)
-        bot_ids = (discord_api.bot_guild_ids()
-                   if managed_ids else None)
-        rows: list[dict[str, Any]] = []
-        for guild_id in managed_ids:
-            entry = session_rows.get(guild_id)
-            guild = granted.get(guild_id) or known.get(guild_id)
-            name = (str(entry.get('name') or guild_id) if entry is not None
-                    else guild.name if guild is not None else str(guild_id))
-            can_manage = (guild_id in granted
-                          or (entry is not None
-                              and discord_api.manages_guild(entry)))
-            in_server = bot_ids is not None and guild_id in bot_ids
-            rows.append({'discord_id': guild_id, 'name': name,
-                         'added': guild is not None,
-                         'settings_url': (reverse(
-                             'core:guild_settings', args=[guild_id])
-                             if can_manage else ''),
-                         'invite_url': (discord_api.invite_url(guild_id)
-                                        if not in_server else '')})
-        rows.sort(key=lambda row: row['name'].casefold())
-        return {'managed_guilds': rows, 'session_has_guilds': bool(guilds)}
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -97,8 +36,7 @@ class MatchView(AccessMixin, TemplateView):
     def dispatch(self, request: HttpRequest, *args: Any,
                  **kwargs: Any) -> HttpResponseBase:
         """Let a visitor in only when the server has made it public."""
-        self.match = queries.match_for_display(
-            int(kwargs['discord_guild_id']), int(kwargs['pk']))
+        self.match = queries.match_for_display(int(kwargs['pk']))
         if (not request.user.is_authenticated
                 and not queries.public_display(self.match)):
             return self.handle_no_permission()
@@ -118,8 +56,7 @@ class MatchView(AccessMixin, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         match = self.match
-        state_url = reverse('board:match_state',
-                            args=[match.guild.discord_id, match.pk])
+        state_url = reverse('board:match_state', args=[match.pk])
         context.update(queries.state_context(
             match, queries.current_player(self.request), state_url))
         context['public_view'] = not self.request.user.is_authenticated
@@ -136,8 +73,7 @@ class MatchStateView(TemplateView):
     def dispatch(self, request: HttpRequest, *args: Any,
                  **kwargs: Any) -> HttpResponseBase:
         """Refuse a poll the match page would send to login."""
-        self.match = queries.match_for_display(
-            int(kwargs['discord_guild_id']), int(kwargs['pk']))
+        self.match = queries.match_for_display(int(kwargs['pk']))
         if (not request.user.is_authenticated
                 and not queries.public_display(self.match)):
             return HttpResponse(status=403)
@@ -161,8 +97,7 @@ class MatchStateView(TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         match = self.match
-        state_url = reverse('board:match_state',
-                            args=[match.guild.discord_id, match.pk])
+        state_url = reverse('board:match_state', args=[match.pk])
         context.update(queries.state_context(
             match, queries.current_player(self.request), state_url))
         return context
@@ -187,8 +122,7 @@ class MatchWriteView(LoginRequiredMixin, View):
                  **kwargs: Any) -> HttpResponseBase:
         if not request.user.is_authenticated:
             return self.handle_no_permission()
-        self.match = queries.match_for_display(
-            int(kwargs['discord_guild_id']), int(kwargs['pk']))
+        self.match = queries.match_for_display(int(kwargs['pk']))
         return super().dispatch(request, *args, **kwargs)
 
     def options(self, request: HttpRequest, *args: Any,
@@ -198,8 +132,7 @@ class MatchWriteView(LoginRequiredMixin, View):
         return response
 
     def back(self) -> HttpResponseBase:
-        response = redirect('board:match',
-                            self.match.guild.discord_id, self.match.pk)
+        response = redirect('board:match', self.match.pk)
         response.status_code = 303
         return response
 

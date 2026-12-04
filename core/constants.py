@@ -1,6 +1,7 @@
-"""Limits shared by the core models and the Discord login."""
+"""Limits shared by the core models and web pages."""
 
 DISCORD_NAME_MAX_LENGTH = 200
 GUILD_NAME_MAX_LENGTH = 200
 OAUTH_STATE_BYTES = 32
 HTTP_TIMEOUT_SECONDS = 10
+LIST_PAGE_SIZE = 20

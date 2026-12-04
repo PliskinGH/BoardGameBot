@@ -101,8 +101,8 @@
     const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
     try {
       socket = new WebSocket(
-        `${scheme}://${window.location.host}/ws/g/` +
-        `${container.dataset.guildId}/matches/${container.dataset.matchId}/`,
+        `${scheme}://${window.location.host}` +
+        `/ws/matches/${container.dataset.matchId}/`,
       );
     } catch (error) {
       startPolling();

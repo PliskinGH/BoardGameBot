@@ -91,8 +91,7 @@ def web_url(match: Match) -> str:
     if not settings.WEB_BASE_URL:
         return ''
     return (f"{settings.WEB_BASE_URL.rstrip('/')}"
-            + reverse('board:match',
-                      args=[match.guild.discord_id, match.pk]))
+            + reverse('board:match', args=[match.pk]))
 
 
 def pending_choice(match: Match) -> PendingChoice | None:

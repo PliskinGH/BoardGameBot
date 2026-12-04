@@ -23,7 +23,7 @@
   <ol class="breadcrumb">
     <li class="breadcrumb-item">
       {% if user.is_authenticated %}
-      <a href="{% url 'board:index' %}">{% translate "Your matches" %}</a>
+      <a href="{% url 'core:matches' %}">{% translate "Your matches" %}</a>
       {% else %}
       {% translate "Your matches" %}
       {% endif %}
@@ -41,7 +41,6 @@
 <div id="match-state"
      data-version="{{ version }}"
      data-state-url="{{ state_url }}"
-     data-guild-id="{{ match.guild.discord_id }}"
      data-match-id="{{ match.pk }}">
   {% include 'board/_state.html' %}
 </div>

@@ -4,7 +4,7 @@
   <div class="card-body">
     <h3 class="h6 card-title">{% translate "Undo" %}</h3>
     <form method="post"
-          action="{% url 'board:match_undo' match.guild.discord_id match.pk %}"
+          action="{% url 'board:match_undo' match.pk %}"
           class="match-action">
       {% csrf_token %}
       {% if may_manage %}

@@ -27,11 +27,19 @@
 <body>
 <nav class="navbar navbar-expand-lg bg-primary" data-bs-theme="dark">
   <div class="container">
-    <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'board:index' %}">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'core:home' %}">
       <img src="{% static 'img/apple-touch-icon.png' %}" alt="" width="28" height="28" class="rounded">
       BoardGameBot
     </a>
     {% if user.is_authenticated %}
+    <ul class="navbar-nav flex-row gap-3 me-auto ms-3">
+      <li class="nav-item">
+        <a class="nav-link{% if request.resolver_match.url_name == 'home' %} active{% endif %}" href="{% url 'core:home' %}">{% translate "Servers" %}</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link{% if request.resolver_match.url_name == 'matches' %} active{% endif %}" href="{% url 'core:matches' %}">{% translate "Matches" %}</a>
+      </li>
+    </ul>
     <div class="ms-auto d-flex align-items-center gap-3">
       <span class="navbar-text">{{ user.display_name }}</span>
       <form method="post" action="{% url 'core:logout' %}" class="mb-0">

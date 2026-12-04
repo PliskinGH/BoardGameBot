@@ -11,7 +11,7 @@
     {% endwith %}
     {% for form in action_group.list %}
     <form method="post"
-          action="{% url 'board:match_act' match.guild.discord_id match.pk %}"
+          action="{% url 'board:match_act' match.pk %}"
           class="match-action mb-2">
       {% csrf_token %}
       <input type="hidden" name="action_id" value="{{ form.option.id }}">

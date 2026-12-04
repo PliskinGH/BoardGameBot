@@ -20,7 +20,6 @@ class MatchConsumerAccessTests(TestCase):
 
     def test_private_match_refuses_anonymous_connection(self):
         allowed = _can_connect(
-            self.match.guild.discord_id,
             self.match.pk,
             mock.MagicMock(is_authenticated=False),
         )
@@ -31,7 +30,6 @@ class MatchConsumerAccessTests(TestCase):
         self.match.guild.save(update_fields=['public_display'])
 
         allowed = _can_connect(
-            self.match.guild.discord_id,
             self.match.pk,
             mock.MagicMock(is_authenticated=False),
         )
@@ -39,7 +37,6 @@ class MatchConsumerAccessTests(TestCase):
 
     def test_authenticated_player_can_connect_to_private_match(self):
         allowed = _can_connect(
-            self.match.guild.discord_id,
             self.match.pk,
             mock.MagicMock(is_authenticated=True),
         )
@@ -47,7 +44,6 @@ class MatchConsumerAccessTests(TestCase):
 
     def test_unknown_match_refuses_connection(self):
         allowed = _can_connect(
-            self.match.guild.discord_id,
             999999,
             mock.MagicMock(is_authenticated=True),
         )
@@ -66,13 +62,13 @@ class MatchConsumerSocketTests(SimpleTestCase):
             MatchConsumer.as_asgi(),
             {
                 'type': 'websocket',
-                'path': '/ws/g/1/matches/2/',
+                'path': '/ws/matches/2/',
                 'headers': [],
                 'query_string': b'',
                 'subprotocols': [],
                 'url_route': {
                     'args': (),
-                    'kwargs': {'guild_id': 1, 'pk': 2},
+                    'kwargs': {'pk': 2},
                 },
                 'user': mock.MagicMock(is_authenticated=True),
             },

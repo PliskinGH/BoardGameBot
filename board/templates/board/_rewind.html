@@ -4,7 +4,7 @@
   <div class="card-body">
     <h3 class="h6 card-title">{% translate "Rewind" %}</h3>
     <form method="post"
-          action="{% url 'board:match_rewind' match.guild.discord_id match.pk %}"
+          action="{% url 'board:match_rewind' match.pk %}"
           class="match-action">
       {% csrf_token %}
       <select class="form-select mb-2" name="target_position">

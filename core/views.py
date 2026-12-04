@@ -8,14 +8,17 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import Page, Paginator
 from django.http import (Http404, HttpRequest, HttpResponse,
                          HttpResponseBase, HttpResponseRedirect)
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.functional import Promise
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.decorators.cache import never_cache
 from django.views.generic import TemplateView
 
 from . import discord_api
@@ -24,11 +27,12 @@ from .forms import (ChannelForm, GameSelectionForm, PingRoleForm,
                     ThreadOverrideForm, form_errors)
 from .services import guilds as guild_settings
 from .services import permissions
-from .constants import OAUTH_STATE_BYTES
+from .constants import LIST_PAGE_SIZE, OAUTH_STATE_BYTES
 from .models import Guild, Player
 from games import registry
-from games.models import GuildGame
+from games.models import GuildGame, Match
 from games.services import guild_games
+from games.services.matches import game_name, match_title
 
 
 def _safe_next(request: HttpRequest, url: str) -> bool:
@@ -120,6 +124,98 @@ def _choice_label(options: list[dict[str, Any]] | None, value: int | None,
         if option['id'] == value:
             return str(option['label'])
     return f'{prefix}{value}'
+
+
+def _page_numbers(page_obj: Page[Any]) -> list[Any]:
+    """Return the page numbers around the current one, with ellipses."""
+    number = page_obj.number
+    total = page_obj.paginator.num_pages
+    start = max(1, number - 2)
+    end = min(total, number + 2)
+    pages: list[Any] = list(range(start, end + 1))
+    if start > 1:
+        pages.insert(0, page_obj.paginator.ELLIPSIS)
+    if end < total:
+        pages.append(page_obj.paginator.ELLIPSIS)
+    return pages
+
+
+def _managed_server_rows(request: HttpRequest,
+                         player: Player) -> tuple[list[dict[str, Any]], bool]:
+    """Return the servers the player manages and whether the session has any."""
+    guilds = discord_api.session_guilds(request.session)
+    session_rows = {int(guild['id']): guild for guild in guilds
+                    if discord_api.manages_guild(guild)}
+    granted = {guild.discord_id: guild
+               for guild in permissions.managed_guilds(player)}
+    known = ({guild.discord_id: guild
+              for guild in Guild.objects.filter(
+                  discord_id__in=session_rows.keys())}
+             if session_rows else {})
+    managed_ids = set(session_rows) | set(granted)
+    bot_ids = discord_api.bot_guild_ids() if managed_ids else None
+    rows: list[dict[str, Any]] = []
+    for guild_id in managed_ids:
+        entry = session_rows.get(guild_id)
+        guild = granted.get(guild_id) or known.get(guild_id)
+        name = (str(entry.get('name') or guild_id) if entry is not None
+                else guild.name if guild is not None else str(guild_id))
+        can_manage = (guild_id in granted
+                      or (entry is not None
+                          and discord_api.manages_guild(entry)))
+        in_server = bot_ids is not None and guild_id in bot_ids
+        rows.append({'discord_id': guild_id, 'name': name,
+                     'added': guild is not None,
+                     'settings_url': (reverse(
+                         'core:guild_settings', args=[guild_id])
+                         if can_manage else ''),
+                     'invite_url': (discord_api.invite_url(guild_id)
+                                    if not in_server else '')})
+    rows.sort(key=lambda row: (row['name'].casefold(), row['discord_id']))
+    return rows, bool(guilds)
+
+
+@method_decorator(never_cache, name='dispatch')
+class HomeView(LoginRequiredMixin, TemplateView):
+    """List the servers the logged in player manages."""
+
+    template_name = 'core/home.html'
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        player = cast(Player, self.request.user)
+        rows, session_has_guilds = _managed_server_rows(self.request, player)
+        page_obj = Paginator(rows, LIST_PAGE_SIZE).get_page(
+            self.request.GET.get('page'))
+        context.update(managed_guilds=page_obj.object_list,
+                       session_has_guilds=session_has_guilds,
+                       page_obj=page_obj,
+                       page_numbers=_page_numbers(page_obj))
+        return context
+
+
+@method_decorator(never_cache, name='dispatch')
+class MatchListView(LoginRequiredMixin, TemplateView):
+    """List the matches the logged in player holds a seat in."""
+
+    template_name = 'core/matches.html'
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        player = cast(Player, self.request.user)
+        queryset = (Match.objects.filter(seats__player=player)
+                    .select_related('guild')
+                    .order_by('-created_at', '-pk').distinct())
+        page_obj = Paginator(queryset, LIST_PAGE_SIZE).get_page(
+            self.request.GET.get('page'))
+        matches = []
+        for match in page_obj.object_list:
+            name = game_name(match)
+            matches.append({'match': match, 'game_name': name,
+                            'match_title': match_title(match, name)})
+        context.update(matches=matches, page_obj=page_obj,
+                       page_numbers=_page_numbers(page_obj))
+        return context
 
 
 class GuildSettingsAccessMixin(LoginRequiredMixin):

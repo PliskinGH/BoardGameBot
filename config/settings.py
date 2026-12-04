@@ -156,7 +156,7 @@ GUARDIAN_MONKEY_PATCH_GROUP = False
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 LOGIN_URL = 'core:login'
-LOGIN_REDIRECT_URL = 'board:index'
+LOGIN_REDIRECT_URL = 'core:home'
 LOGOUT_REDIRECT_URL = 'core:login'
 
 # Bootstrap names an error alert "danger"; Django tags it "error".

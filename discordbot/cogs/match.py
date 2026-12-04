@@ -314,6 +314,7 @@ class MatchCog(commands.Cog):
     async def act(self, interaction: discord.Interaction,
                   match: str | None = None) -> None:
         """Open the private move panel of the caller."""
+        await interaction.response.defer(ephemeral=True)
         row = await self._match(interaction, match)
         if row is not None:
             await views.open_panel(interaction, row.pk)
@@ -330,6 +331,7 @@ class MatchCog(commands.Cog):
                    match: str | None = None, force: bool = False,
                    reason: str = '') -> None:
         """Undo the live action, within the match's undo policy."""
+        await interaction.response.defer(ephemeral=True)
         row = await self._match(interaction, match)
         if row is None:
             return
@@ -352,6 +354,7 @@ class MatchCog(commands.Cog):
                    match: str | None = None, force: bool = False,
                    reason: str = '') -> None:
         """Redo the newest applied undo, within the match's policy."""
+        await interaction.response.defer(ephemeral=True)
         row = await self._match(interaction, match)
         if row is None:
             return
@@ -370,18 +373,7 @@ class MatchCog(commands.Cog):
     async def private(self, interaction: discord.Interaction,
                       match: str | None = None) -> None:
         """Show the private information of the caller's seat."""
-        row = await self._match(interaction, match)
-        if row is not None:
-            await views.show_private(interaction, row.pk)
-
-    @match.command(name='hand',
-                   description='Compatibility alias for /match private.')
-    @app_commands.guild_only()
-    @app_commands.describe(match='The match whose private information you want.')
-    @app_commands.autocomplete(match=match_autocomplete)
-    async def hand(self, interaction: discord.Interaction,
-                   match: str | None = None) -> None:
-        """Compatibility alias for the private information command."""
+        await interaction.response.defer(ephemeral=True)
         row = await self._match(interaction, match)
         if row is not None:
             await views.show_private(interaction, row.pk)
@@ -412,6 +404,7 @@ class MatchCog(commands.Cog):
     async def status(self, interaction: discord.Interaction,
                      match: str | None = None) -> None:
         """Show the state of the table, private to the caller."""
+        await interaction.response.defer(ephemeral=True)
         row = await self._match(interaction, match)
         if row is None:
             return

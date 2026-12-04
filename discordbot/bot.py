@@ -11,9 +11,9 @@ from discord.ext import commands
 
 from .outbox_worker import worker_loop
 from .views import (MatchActionButton, MatchActButton, MatchCloseButton,
-                    MatchFormButton, MatchHandButton, MatchJoinButton,
-                    MatchLeaveButton, MatchParamSelect, MatchPrivateButton,
-                    MatchRedoButton, MatchStartButton, MatchUndoButton)
+                    MatchFormButton, MatchJoinButton, MatchLeaveButton,
+                    MatchParamSelect, MatchPrivateButton, MatchRedoButton,
+                    MatchStartButton, MatchUndoButton)
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +45,12 @@ class BoardGameBot(commands.Bot):
         """Load the cogs, revive the controls, and start the outbox worker."""
         for extension in cog_extensions():
             await self.load_extension(extension)
-        self.add_dynamic_items(MatchActButton, MatchHandButton,
-                               MatchPrivateButton, MatchJoinButton,
-                               MatchLeaveButton, MatchStartButton,
-                               MatchCloseButton, MatchUndoButton,
-                               MatchRedoButton, MatchActionButton,
-                               MatchParamSelect, MatchFormButton)
+        self.add_dynamic_items(MatchActButton, MatchPrivateButton,
+                               MatchJoinButton, MatchLeaveButton,
+                               MatchStartButton, MatchCloseButton,
+                               MatchUndoButton, MatchRedoButton,
+                               MatchActionButton, MatchParamSelect,
+                               MatchFormButton)
         await self.sync_commands()
         self.worker = asyncio.create_task(worker_loop(self), name='outbox')
 

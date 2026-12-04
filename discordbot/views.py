@@ -260,11 +260,6 @@ async def show_private(interaction: discord.Interaction, pk: int) -> None:
                                    web_url(match)))
 
 
-async def show_hand(interaction: discord.Interaction, pk: int) -> None:
-    """Compatibility alias for the old hand command."""
-    await show_private(interaction, pk)
-
-
 async def undo_match(interaction: discord.Interaction, pk: int, *,
                      force: bool = False, reason: str = '') -> None:
     """Undo the live action of the caller, if the policy allows it."""
@@ -409,27 +404,6 @@ class MatchActButton(discord.ui.DynamicItem[discord.ui.Button[Any]],
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await open_panel(interaction, self.pk)
-
-
-class MatchHandButton(discord.ui.DynamicItem[discord.ui.Button[Any]],
-                      template=r'match:(?P<pk>\d+):hand'):
-    """Compatibility button for the old hand custom id."""
-
-    def __init__(self, pk: int) -> None:
-        super().__init__(discord.ui.Button(
-            label=str(_('Private info')), style=discord.ButtonStyle.secondary,
-            custom_id=board_id(pk, 'hand')))
-        self.pk = pk
-
-    @classmethod
-    async def from_custom_id(
-            cls, interaction: discord.Interaction,
-            item: discord.ui.Item[Any],
-            match: re.Match[str]) -> 'MatchHandButton':
-        return cls(int(match['pk']))
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        await show_hand(interaction, self.pk)
 
 
 class MatchUndoButton(discord.ui.DynamicItem[discord.ui.Button[Any]],

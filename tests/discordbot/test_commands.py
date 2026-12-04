@@ -354,37 +354,31 @@ class PlayCommandTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.act, interaction, None)
 
-        [private] = interaction.response.messages
-        self.assertIsNotNone(private['embed'])
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
+        self.assertTrue(any(message.get('embed')
+                            for message in interaction.followup.sent))
         self.assertTrue(any(message.get('view')
                             for message in interaction.followup.sent))
 
-    def test_hand_shows_only_the_callers_hand(self):
+    def test_private_shows_only_the_callers_information(self):
         mark_hand(self.match, 0, 'ZEBRA')
         mark_hand(self.match, 1, 'UNICORN')
         interaction = interaction_for(self.players[0], self.match)
 
-        run(MatchCog.hand, interaction, None)
-
-        description = interaction.response.messages[0]['embed'].description
-        self.assertIn('ZEBRA', description)
-        self.assertNotIn('UNICORN', description)
-
-    def test_private_shows_the_same_information_as_hand(self):
-        mark_hand(self.match, 0, 'ZEBRA')
-        interaction = interaction_for(self.players[0], self.match)
-
         run(MatchCog.private, interaction, None)
 
-        message = interaction.response.messages[0]
-        self.assertIn('ZEBRA', message['embed'].description)
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
+        description = interaction.followup.sent[0]['embed'].description
+        self.assertIn('ZEBRA', description)
+        self.assertNotIn('UNICORN', description)
 
     def test_status_names_the_seats(self):
         interaction = interaction_for(self.players[0], self.match)
 
         run(MatchCog.status, interaction, None)
 
-        embed = interaction.response.messages[0]['embed']
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
+        embed = interaction.followup.sent[0]['embed']
         self.assertIn('Seats', [field.name for field in embed.fields])
 
     def test_board_queues_a_refresh(self):
@@ -405,8 +399,9 @@ class PlayCommandTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.undo, interaction, None)
 
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
         self.assertIn('only a host',
-                      interaction.response.messages[0]['content'])
+                      interaction.followup.sent[0]['content'])
 
     def test_no_match_here_is_refused(self):
         interaction = interaction_for(self.players[0], self.match,
@@ -414,8 +409,9 @@ class PlayCommandTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.status, interaction, None)
 
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
         self.assertIn('No match is open',
-                      interaction.response.messages[0]['content'])
+                      interaction.followup.sent[0]['content'])
 
 
 
@@ -518,8 +514,8 @@ class ForcedUndoTests(NoDiscordMixin, TransactionTestCase):
         self.match.refresh_from_db()
         self.assertEqual(self.match.actions.get(seq=2).result,
                          {'forced': True, 'reason': 'oops'})
-        self.assertIn('Undone',
-                      interaction.response.messages[0]['content'])
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
+        self.assertIn('Undone', interaction.followup.sent[0]['content'])
 
     def test_a_forced_undo_needs_a_reason(self):
         play_first(self.match, self.players[0])
@@ -527,8 +523,8 @@ class ForcedUndoTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.undo, interaction, None, True, '')
 
-        self.assertIn('reason',
-                      interaction.response.messages[0]['content'])
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
+        self.assertIn('reason', interaction.followup.sent[0]['content'])
         self.assertFalse(self.match.actions.filter(type='undo').exists())
 
     def test_a_guest_cannot_force_an_undo(self):
@@ -537,8 +533,9 @@ class ForcedUndoTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.undo, interaction, None, True, 'oops')
 
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
         self.assertIn('Only the host',
-                      interaction.response.messages[0]['content'])
+                      interaction.followup.sent[0]['content'])
 
 
 class RedoCommandTests(NoDiscordMixin, TransactionTestCase):
@@ -554,8 +551,8 @@ class RedoCommandTests(NoDiscordMixin, TransactionTestCase):
 
         self.match.refresh_from_db()
         self.assertEqual(self.match.position, 1)
-        self.assertIn('Redone',
-                      interaction.response.messages[0]['content'])
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
+        self.assertIn('Redone', interaction.followup.sent[0]['content'])
 
     def test_a_forced_redo_needs_a_reason(self):
         play_first(self.match, self.players[0])
@@ -564,8 +561,8 @@ class RedoCommandTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.redo, interaction, None, True, '')
 
-        self.assertIn('reason',
-                      interaction.response.messages[0]['content'])
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
+        self.assertIn('reason', interaction.followup.sent[0]['content'])
         self.assertFalse(self.match.actions.filter(type='redo').exists())
 
     def test_a_guest_cannot_force_a_redo(self):
@@ -575,8 +572,9 @@ class RedoCommandTests(NoDiscordMixin, TransactionTestCase):
 
         run(MatchCog.redo, interaction, None, True, 'oops')
 
+        self.assertEqual(interaction.response.deferred, [{'ephemeral': True}])
         self.assertIn('Only the host',
-                      interaction.response.messages[0]['content'])
+                      interaction.followup.sent[0]['content'])
 
 
 class ManagerCommandTests(NoDiscordMixin, TransactionTestCase):

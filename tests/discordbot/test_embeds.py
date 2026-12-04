@@ -137,12 +137,12 @@ class BoardEmbedTests(TestCase):
         self.assertIn('Wendy', embed.fields[0].value)
         self.assertIn('coins', embed.fields[0].value)
 
-    def test_the_hand_shows_the_callers_cards(self):
+    def test_the_private_embed_shows_the_callers_cards(self):
         mark_hand(self.match, 0, 'ZEBRA')
         player = self.match.seats.get(position=0).player
 
-        embed = embeds.hand_embed(self.match,
-                                  render_model(self.match, player), 'Card Sample Game')
+        embed = embeds.private_embed(
+            self.match, render_model(self.match, player), 'Card Sample Game')
 
         self.assertIn('ZEBRA', embed.description)
         self.assertIn('Your hand', embed.description)

@@ -30,7 +30,6 @@ class CustomIdTests(NoDiscordMixin, SimpleTestCase):
     def test_every_id_stays_far_below_the_limit(self):
         token = 'a' * 12
         ids = [views.board_id(MAX_PK, 'act'),
-               views.board_id(MAX_PK, 'hand'),
                views.board_id(MAX_PK, 'undo'),
                views.board_id(MAX_PK, 'redo'),
                views.panel_id(MAX_PK, token, NONCE, 'do', 999),
@@ -250,12 +249,12 @@ class PanelTests(NoDiscordMixin, TransactionTestCase):
         self.assertIn('not being played',
                       interaction.response.messages[0]['content'])
 
-    def test_the_hand_panel_keeps_the_other_hands_out(self):
+    def test_the_private_panel_keeps_other_seats_out(self):
         mark_hand(self.match, 0, 'ZEBRA')
         mark_hand(self.match, 1, 'UNICORN')
         interaction = interaction_for(self.players[0], self.match)
 
-        asyncio.run(views.show_hand(interaction, self.match.pk))
+        asyncio.run(views.show_private(interaction, self.match.pk))
 
         [message] = interaction.response.messages
         self.assertIn('ZEBRA', message['embed'].description)

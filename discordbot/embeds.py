@@ -296,9 +296,3 @@ def private_changes_embed(match: Match, before: RenderModel,
     embed.set_footer(text=clip(f'Match #{match.pk}, rules v{match.rules_version}',
                                FOOTER_LIMIT))
     return fit(embed)
-
-
-def hand_embed(match: Match, model: RenderModel, game_name: str,
-               web_url: str = '') -> discord.Embed:
-    """Compatibility alias for the old hand embed."""
-    return private_embed(match, model, game_name, web_url)

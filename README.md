@@ -24,7 +24,6 @@ The game engine is the separate MIT package [`bgb-engine`](packages/bgb-engine).
 | `/match start` | Starts the table once every seat is taken (host or manager). |
 | `/match act` | Opens the caller's private move panel. |
 | `/match private` | Shows the private information of the caller's seat. |
-| `/match hand` | Compatibility alias for `/match private`. |
 | `/match undo [force] [reason]` | Undoes the live action; a host or manager may force a reveal or a random action, with a reason. |
 | `/match redo [force] [reason]` | Redoes the newest applied undo; a host or manager may force someone else's undo, with a reason. |
 | `/match close` | Ends the match early as an undoable action (host or manager). |

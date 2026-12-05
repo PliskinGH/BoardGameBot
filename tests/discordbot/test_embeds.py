@@ -26,6 +26,15 @@ class BoardEmbedTests(TestCase):
     def setUp(self):
         self.match, _players = bot_match()
 
+    def test_the_error_embed_is_public_and_has_no_details(self):
+        embed = embeds.game_error_embed(self.match, 'https://example.test/')
+
+        text = embed_text(embed)
+        self.assertIn('There is an internal error with the game.', text)
+        self.assertIn('Please file a bug report.', text)
+        self.assertEqual(embed.url, 'https://example.test/')
+        self.assertNotIn('vertices', text)
+
     def test_the_public_board_keeps_the_hands_out(self):
         mark_hand(self.match, 0, 'ZEBRA')
 

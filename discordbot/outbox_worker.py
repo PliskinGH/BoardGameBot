@@ -41,6 +41,41 @@ def _recap_embed(match: Match) -> discord.Embed:
         views.web_url(match))
 
 
+def _error_embed(match: Match) -> discord.Embed:
+    """Render a public notice without touching the game definition."""
+    return embeds.game_error_embed(match, views.web_url(match))
+
+
+def _store_error_post(match: Match, message_id: int) -> None:
+    """Remember the current unresolved error post only."""
+    match.error_message_id = message_id
+    match.save(update_fields=['error_message_id'])
+
+
+def _close_error_post(match: Match) -> None:
+    """Close the current error episode without touching its Discord post."""
+    if match.error_message_id is None:
+        return
+    match.error_message_id = None
+    match.save(update_fields=['error_message_id'])
+
+
+async def _post_error(bot: commands.Bot, match: Match, channel_id: int,
+                      embed: discord.Embed) -> int:
+    """Send or update the standalone error post."""
+    if match.error_message_id:
+        try:
+            await discord_api.edit_embed(
+                bot, channel_id, match.error_message_id, embed)
+        except discord.NotFound:
+            pass
+        else:
+            return match.error_message_id
+    message_id = await discord_api.send_embed(bot, channel_id, embed)
+    await db.run_db(_store_error_post, match, message_id)
+    return message_id
+
+
 def _store_board(match: Match, message_id: int,
                  needed: set[int]) -> None:
     """Remember the board and the channel join post it came from."""
@@ -162,7 +197,15 @@ async def deliver(bot: commands.Bot, message: OutboxMessage) -> None:
         return
     channel_id = await _delivery_channel(bot, match)
     if message.kind == outbox.BOARD_UPDATE:
-        embed = await db.run_db(_board_embed, match)
+        try:
+            embed = await db.run_db(_board_embed, match)
+        except Exception:
+            logger.exception('Could not render match %s for Discord', match.pk)
+            error = await db.run_db(_error_embed, match)
+            message.message_ids = [
+                await _post_error(bot, match, channel_id, error)]
+            return
+        await db.run_db(_close_error_post, match)
         redo = await db.run_db(undo.next_redo_position, match) is not None
         view = views.board_view(match, can_redo=redo)
         needed = await db.run_db(views.needed_seats, match)
@@ -214,7 +257,15 @@ async def deliver(bot: commands.Bot, message: OutboxMessage) -> None:
         message.message_ids = [message_id]
         return
     if message.kind == outbox.MATCH_OVER:
-        embed = await db.run_db(_recap_embed, match)
+        try:
+            embed = await db.run_db(_recap_embed, match)
+        except Exception:
+            logger.exception('Could not render match %s for Discord', match.pk)
+            error = await db.run_db(_error_embed, match)
+            message.message_ids = [
+                await _post_error(bot, match, channel_id, error)]
+            return
+        await db.run_db(_close_error_post, match)
         await _refresh_spectator(bot, match, embed)
         message_id = await discord_api.send_embed(
             bot, channel_id, embed)

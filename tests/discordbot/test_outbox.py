@@ -272,6 +272,118 @@ class DeliveryTests(NoDiscordMixin, TransactionTestCase):
         self.assertEqual(row.attempts, 1)
         self.assertIn('no channel', row.error)
 
+    def test_a_render_error_posts_a_standalone_public_error(self):
+        send = mock.AsyncMock(return_value=700)
+        edit = mock.AsyncMock()
+        delete = mock.AsyncMock()
+        row = outbox.enqueue(self.match)[0]
+
+        with mock.patch.object(outbox_worker, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('discordbot.outbox_worker', level='ERROR'):
+                self.assertEqual(self._run(send, edit, delete), 1)
+
+        self.match.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual(row.status, OutboxStatus.SENT)
+        self.assertEqual(self.match.error_message_id, 700)
+        self.assertIsNone(self.match.board_message_id)
+        send.assert_awaited_once()
+        description = send.await_args.args[2].description
+        self.assertIn('There is an internal error with the game.', description)
+        self.assertIn('Please file a bug report.', description)
+        self.assertNotIn('vertices', description)
+        self.assertIsNone(send.await_args.kwargs.get('view'))
+        edit.assert_not_awaited()
+        delete.assert_not_awaited()
+
+    def test_a_second_error_edits_only_the_error_post(self):
+        self.match.board_message_id = 900
+        self.match.message_id = 800
+        self.match.error_message_id = 700
+        self.match.last_needed_seats = [0]
+        self.match.save(update_fields=['board_message_id', 'message_id',
+                                       'error_message_id',
+                                       'last_needed_seats'])
+        send = mock.AsyncMock(return_value=701)
+        edit = mock.AsyncMock()
+        row = outbox.enqueue(self.match)[0]
+
+        with mock.patch.object(outbox_worker, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('discordbot.outbox_worker', level='ERROR'):
+                self._run(send, edit)
+
+        row.refresh_from_db()
+        self.assertEqual(row.status, OutboxStatus.SENT)
+        edit.assert_awaited_once()
+        self.assertEqual(edit.await_args.args[2], 700)
+        send.assert_not_awaited()
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.board_message_id, 900)
+        self.assertEqual(self.match.message_id, 800)
+        self.assertEqual(self.match.error_message_id, 700)
+
+    def test_a_successful_render_keeps_the_error_post_and_clears_the_id(self):
+        send = mock.AsyncMock(side_effect=[700, 901])
+        edit = mock.AsyncMock()
+        delete = mock.AsyncMock()
+        outbox.enqueue(self.match)
+
+        with mock.patch.object(outbox_worker, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('discordbot.outbox_worker', level='ERROR'):
+                self._run(send, edit, delete)
+
+        outbox.enqueue(self.match)
+        self._run(send, edit, delete)
+
+        self.match.refresh_from_db()
+        self.assertIsNone(self.match.error_message_id)
+        self.assertEqual(self.match.board_message_id, 901)
+        self.assertEqual(send.await_count, 2)
+        edit.assert_not_awaited()
+        delete.assert_not_awaited()
+
+    def test_a_new_error_after_success_gets_a_new_post(self):
+        send = mock.AsyncMock(side_effect=[700, 901, 702])
+        edit = mock.AsyncMock()
+        delete = mock.AsyncMock()
+        outbox.enqueue(self.match)
+
+        with mock.patch.object(outbox_worker, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('discordbot.outbox_worker', level='ERROR'):
+                self._run(send, edit, delete)
+
+        outbox.enqueue(self.match)
+        self._run(send, edit, delete)
+
+        outbox.enqueue(self.match)
+        with mock.patch.object(outbox_worker, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('discordbot.outbox_worker', level='ERROR'):
+                self._run(send, edit, delete)
+
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.error_message_id, 702)
+        self.assertEqual(send.await_count, 3)
+        edit.assert_not_awaited()
+
+    def test_a_failed_error_post_still_retries(self):
+        send = mock.AsyncMock(side_effect=RuntimeError('no channel'))
+        edit = mock.AsyncMock()
+        row = outbox.enqueue(self.match)[0]
+
+        with mock.patch.object(outbox_worker, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('discordbot.outbox_worker', level='ERROR'):
+                self._run(send, edit)
+
+        row.refresh_from_db()
+        self.assertEqual(row.status, OutboxStatus.FAILED)
+        self.assertEqual(row.attempts, 1)
+
     def test_a_finished_match_posts_a_recap(self):
         send = mock.AsyncMock(return_value=903)
         edit = mock.AsyncMock()

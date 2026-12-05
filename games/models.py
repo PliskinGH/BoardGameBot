@@ -55,6 +55,9 @@ class Match(models.Model):
     thread_missing = models.BooleanField(_('thread missing'), default=False)
     board_message_id = models.BigIntegerField(
         _('board message ID'), blank=True, null=True, default=None)
+    error_message_id = models.BigIntegerField(
+        _('error message ID'), blank=True, null=True, default=None,
+        help_text=_('The current unresolved Discord error post.'))
     slug = models.CharField(_('game'), max_length=GAME_SLUG_MAX_LENGTH)
     name = models.CharField(_('name'), max_length=MATCH_NAME_MAX_LENGTH,
                              blank=True, default='')

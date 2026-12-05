@@ -3,13 +3,14 @@
 from unittest import mock
 
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from board import queries
 from games.models import GuildGame
 from games.services import actions, matches, undo
+from games.services.errors import UnknownGame
 from games.services.projections import render_model
 from tests.factories import (make_guild, make_player, play_first,
                              started_match)
@@ -322,6 +323,68 @@ class MatchPageTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response['X-Match-Version'],
                          str(self.match.version))
+
+
+class GameRenderErrorTests(TestCase):
+    def setUp(self):
+        self.match, self.players = started_match()
+        self.client.force_login(self.players[0])
+
+    def test_the_page_shows_a_public_error_instead_of_crashing(self):
+        with mock.patch.object(queries, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('board.queries', level='ERROR'):
+                response = self.client.get(match_url(self.match))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response,
+                            'There is an internal error with the game.')
+        self.assertContains(response, 'Please file a bug report.')
+        self.assertNotContains(response, 'vertices')
+
+    @override_settings(DEBUG=True)
+    def test_debug_keeps_the_exception_text_on_the_page(self):
+        with mock.patch.object(queries, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('board.queries', level='ERROR'):
+                response = self.client.get(match_url(self.match))
+
+        self.assertContains(response,
+                            'There is an internal error with the game.')
+        self.assertContains(response, 'KeyError:')
+        self.assertContains(response, 'vertices')
+
+    def test_the_state_fragment_shows_the_same_public_error(self):
+        with mock.patch.object(queries, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('board.queries', level='ERROR'):
+                response = self.client.get(state_url(self.match))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response,
+                            'There is an internal error with the game.')
+        self.assertContains(response, f'value="{self.match.version}"')
+        self.assertNotContains(response, 'vertices')
+
+    def test_a_same_version_poll_does_not_retry_the_render(self):
+        with mock.patch.object(queries, 'render_model',
+                               side_effect=KeyError('vertices')):
+            with self.assertLogs('board.queries', level='ERROR'):
+                first = self.client.get(state_url(self.match))
+                second = self.client.get(
+                    state_url(self.match),
+                    {'since': str(self.match.version)})
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 204)
+
+    def test_an_uninstalled_game_keeps_the_unavailable_page(self):
+        with mock.patch.object(queries, 'render_model',
+                               side_effect=UnknownGame('missing')):
+            response = self.client.get(match_url(self.match))
+
+        self.assertEqual(response.status_code, 409)
+        self.assertContains(response, 'not installed', status_code=409)
 
 
 class HistoryTests(TestCase):

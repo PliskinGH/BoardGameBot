@@ -10,6 +10,7 @@ from django.utils.translation import ngettext_lazy as _n
 from bgb_engine.base import RenderModel
 from games.models import Match, MatchStatus, PendingChoice
 from games.services.matches import match_title
+from games.services.messages import GAME_RENDER_ERROR_TEXT
 
 CONTENT_LIMIT = 2000
 TOTAL_LIMIT = 6000
@@ -189,6 +190,17 @@ def private_changes(before: RenderModel,
             lines.append(f'- Hidden: {old_hidden or 0} -> '
                          f'{zone.hidden_count or 0}')
     return lines
+
+
+def game_error_embed(match: Match, web_url: str = '') -> discord.Embed:
+    """Return the public notice that this game could not render."""
+    title = match.name or f'{match.slug} #{match.pk}'
+    embed = discord.Embed(
+        title=clip(title, TITLE_LIMIT),
+        description=clip(str(GAME_RENDER_ERROR_TEXT), DESCRIPTION_LIMIT),
+        colour=discord.Colour.red(), url=web_url or None)
+    embed.set_footer(text=clip(f'Match #{match.pk}', FOOTER_LIMIT))
+    return fit(embed)
 
 
 def board_embed(match: Match, model: RenderModel, game_name: str,

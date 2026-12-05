@@ -1,7 +1,9 @@
 """Read the rows a match page renders, without touching the write path."""
 
+import logging
 from typing import Any
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -12,13 +14,17 @@ from bgb_engine.base import Param, RenderModel
 from games.constants import MAX_REWIND
 from games.models import Action, ActionSnapshot, Match, MatchStatus
 from games.services import undo
+from games.services.errors import UnknownGame
 from games.services.guild_games import game_settings
 from games.services.log import WEB_LIMIT
 from games.services.matches import game_name, match_title
+from games.services.messages import GAME_RENDER_ERROR_TEXT
 from games.services.permissions import may_manage
 from games.services.projections import render_model, summary, viewer_position
 
 from .renderers import graph, grid, log, seats, standings, zones
+
+logger = logging.getLogger(__name__)
 
 
 def current_player(request: HttpRequest) -> Player | None:
@@ -43,6 +49,18 @@ def public_display(match: Match) -> bool:
 def state_context(match: Match, player: Player | None,
                   state_url: str) -> dict[str, Any]:
     """Return what the page and its polling fragment both render."""
+    try:
+        return _state_context(match, player, state_url)
+    except UnknownGame:
+        raise
+    except Exception as error:
+        logger.exception('Match %s (%s) could not render',
+                         match.pk, match.slug)
+        return _error_state_context(match, state_url, error)
+
+
+def _state_context(match: Match, player: Player | None,
+                   state_url: str) -> dict[str, Any]:
     model = render_model(match, player)
     name = game_name(match)
     finished = match.status == MatchStatus.FINISHED
@@ -77,6 +95,45 @@ def state_context(match: Match, player: Player | None,
         'standings': (standings.rows(summary(match, player))
                       if finished else []),
         'log': log.entries(match, limit=WEB_LIMIT),
+    }
+
+
+def _error_state_context(match: Match, state_url: str,
+                         error: Exception) -> dict[str, Any]:
+    """Return the host-owned rows the page needs while a game cannot render."""
+    try:
+        name = game_name(match)
+    except Exception:
+        name = match.slug
+    finished = match.status == MatchStatus.FINISHED
+    detail = f'{type(error).__name__}: {error}' if settings.DEBUG else ''
+    return {
+        'match': match,
+        'game_name': name,
+        'match_title': match_title(match, name),
+        'model': None,
+        'version': match.version,
+        'state_url': state_url,
+        'is_setup': match.status == MatchStatus.SETUP,
+        'is_finished': finished,
+        'viewer_position': None,
+        'can_play': False,
+        'can_redo': False,
+        'may_manage': False,
+        'turn_pings': match.turn_pings,
+        'pings_url': reverse('board:match_pings', args=[match.pk]),
+        'can_toggle_pings': False,
+        'action_forms': [],
+        'history_steps': [],
+        'setup_seats': [],
+        'seats': [],
+        'graph': None,
+        'grid': None,
+        'zones': [],
+        'standings': [],
+        'log': log.entries(match, limit=WEB_LIMIT),
+        'game_error': GAME_RENDER_ERROR_TEXT,
+        'game_error_detail': detail,
     }
 
 

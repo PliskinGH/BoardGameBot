@@ -1,5 +1,6 @@
 """Words a player is shown when a service refuses an operation."""
 
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from bgb_engine.base import IllegalAction
@@ -10,6 +11,17 @@ from games.services.errors import (AlreadySeated, GameUnavailable,
                                    RulesUpgradeUnavailable, SeatsOpen,
                                    StaleMatch, StaleRules, ThreadOccupied,
                                    UndoForbidden, UnknownGame)
+
+GAME_RENDER_ERROR_TEXT = _('There is an internal error with the game. '
+                           'Please file a bug report.')
+
+
+def game_error_text(error: Exception) -> str:
+    """Return the public game-error text, with details in DEBUG only."""
+    text = str(GAME_RENDER_ERROR_TEXT)
+    if settings.DEBUG:
+        return f'{text} ({type(error).__name__}: {error})'
+    return text
 
 
 def refusal_text(error: Exception) -> str:

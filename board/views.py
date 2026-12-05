@@ -1,5 +1,6 @@
 """The read-only web display of matches, plus optional web play."""
 
+import logging
 from typing import Any, cast
 
 from django.contrib import messages
@@ -20,10 +21,12 @@ from games.services import actions, matches, undo
 from games.services.errors import (NotASeat, ServiceError, UnknownGame,
                                    UnknownStep)
 from games.services.matches import match_title
-from games.services.messages import refusal_text
+from games.services.messages import game_error_text, refusal_text
 from games.services.projections import render_model, viewer_position
 
 from . import queries
+
+logger = logging.getLogger(__name__)
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -154,7 +157,15 @@ class MatchActView(MatchWriteView):
         position = viewer_position(match, player)
         if position is None:
             return self.fail(NotASeat('You hold no seat in this match.'))
-        model = render_model(match, player)
+        try:
+            model = render_model(match, player)
+        except UnknownGame as error:
+            return self.fail(error)
+        except Exception as error:
+            logger.exception('Match %s could not render for an action',
+                             match.pk)
+            messages.error(request, game_error_text(error))
+            return self.back()
         action_id = request.POST.get('action_id', '')
         option = next((item for item in model.actions
                        if item.id == action_id), None)
@@ -174,6 +185,10 @@ class MatchActView(MatchWriteView):
                                  seat_position=position)
         except (ServiceError, IllegalAction) as error:
             return self.fail(error)
+        except Exception as error:
+            logger.exception('Match %s failed to apply an action', match.pk)
+            messages.error(request, game_error_text(error))
+            return self.back()
         messages.success(request, _('Move played.'))
         return self.back()
 

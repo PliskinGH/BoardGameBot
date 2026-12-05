@@ -2,6 +2,15 @@
 <div class="match-state" data-version="{{ version }}" data-state-url="{{ state_url }}">
   {% if not is_setup %}<input type="hidden" id="state-since" name="since" value="{{ version }}">{% endif %}
 
+  {% if game_error %}
+  <div class="alert alert-danger" role="alert">
+    <h2 class="h5 alert-heading">{% translate "Internal game error" %}</h2>
+    <p class="{% if game_error_detail %}mb-2{% else %}mb-0{% endif %}">{{ game_error }}</p>
+    {% if game_error_detail %}
+    <pre class="small text-body-secondary mb-0">{{ game_error_detail }}</pre>
+    {% endif %}
+  </div>
+  {% else %}
   {% if is_setup %}
   <div class="card">
     <div class="card-header">{% translate "Seats" %}</div>
@@ -63,6 +72,7 @@
       {% endif %}
     </div>
   </div>
+  {% endif %}
   {% endif %}
 
   {% include 'board/_log.html' %}

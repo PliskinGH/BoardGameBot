@@ -1,7 +1,9 @@
 """Tests for the optional web play endpoints."""
 
+from unittest import mock
+
 from django.contrib.messages import get_messages
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from games.services import undo
@@ -137,6 +139,50 @@ class ActTests(TestCase):
         data['csrfmiddlewaretoken'] = token
         accepted = client.post(act_url(self.match), data)
         self.assertEqual(accepted.status_code, 303)
+
+
+class ActRenderErrorTests(TestCase):
+    def setUp(self):
+        self.match, self.players = started_match()
+        self.client.force_login(self.players[0])
+
+    def test_a_render_error_is_shown_and_nothing_changes(self):
+        with mock.patch('board.views.render_model',
+                        side_effect=KeyError('vertices')):
+            with self.assertLogs('board.views', level='ERROR'):
+                response = self.client.post(act_url(self.match),
+                                            {'action_id': 'play_card'})
+
+        self.assertEqual(response.status_code, 303)
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.version, 0)
+        self.assertIn('There is an internal error with the game. '
+                      'Please file a bug report.', messages_of(response))
+
+    @override_settings(DEBUG=True)
+    def test_debug_keeps_the_exception_text_in_the_message(self):
+        with mock.patch('board.views.render_model',
+                        side_effect=KeyError('vertices')):
+            with self.assertLogs('board.views', level='ERROR'):
+                response = self.client.post(act_url(self.match),
+                                            {'action_id': 'play_card'})
+
+        self.assertIn("There is an internal error with the game. "
+                      "Please file a bug report. (KeyError: 'vertices')",
+                      messages_of(response))
+
+    def test_an_apply_error_is_shown_and_nothing_changes(self):
+        data = first_move(self.match, self.players[0])
+        with mock.patch('board.views.actions.apply_action',
+                        side_effect=KeyError('vertices')):
+            with self.assertLogs('board.views', level='ERROR'):
+                response = self.client.post(act_url(self.match), data)
+
+        self.assertEqual(response.status_code, 303)
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.version, 0)
+        self.assertIn('There is an internal error with the game. '
+                      'Please file a bug report.', messages_of(response))
 
 
 class UndoTests(TestCase):

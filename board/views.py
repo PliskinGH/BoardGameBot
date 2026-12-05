@@ -20,6 +20,7 @@ from games.models import Match, MatchStatus
 from games.services import actions, matches, undo
 from games.services.errors import (NotASeat, ServiceError, UnknownGame,
                                    UnknownStep)
+from games.services.log import entries as log_entries
 from games.services.matches import match_title
 from games.services.messages import game_error_text, refusal_text
 from games.services.projections import render_model, viewer_position
@@ -181,15 +182,18 @@ class MatchActView(MatchWriteView):
             params[param.key] = values[raw]
         expected = self._version(request)
         try:
-            actions.apply_action(match.pk, player, option.id, params, expected,
-                                 seat_position=position)
+            match = actions.apply_action(
+                match.pk, player, option.id, params, expected,
+                seat_position=position)
         except (ServiceError, IllegalAction) as error:
             return self.fail(error)
         except Exception as error:
             logger.exception('Match %s failed to apply an action', match.pk)
             messages.error(request, game_error_text(error))
             return self.back()
-        messages.success(request, _('Move played.'))
+        lines = log_entries(match, limit=1)
+        text = ' '.join(str(line['text']) for line in lines)
+        messages.success(request, text or _('Move played.'))
         return self.back()
 
     @staticmethod

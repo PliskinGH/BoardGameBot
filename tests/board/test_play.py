@@ -7,6 +7,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from games.services import undo
+from games.services.log import entries
 from games.services.projections import render_model
 from tests.factories import make_player, play_first, started_match
 
@@ -57,7 +58,9 @@ class ActTests(TestCase):
         self.assertEqual(response.status_code, 303)
         self.match.refresh_from_db()
         self.assertEqual(self.match.version, 1)
-        self.assertIn('Move played.', messages_of(response))
+        expected = ' '.join(str(line['text'])
+                            for line in entries(self.match, limit=1))
+        self.assertIn(expected, messages_of(response))
 
     def test_a_stale_version_is_refused(self):
         data = first_move(self.match, self.players[0])

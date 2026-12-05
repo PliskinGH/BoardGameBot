@@ -74,18 +74,26 @@ def apply_action(match_id: int, actor: Player, action_id: str,
     elif transition.active is not None:
         match.active_seat = by_position.get(transition.active)
 
+    kinds = {entry.kind for entry in transition.log}
+    skip = 'skip' in kinds
+    defer = 'defer' in kinds
+    no_row = skip or defer
+    setattr(match, 'was_skip', skip)
+    setattr(match, 'was_defer', defer)
     match.version += 1
-    match.position = match.version
+    if not no_row:
+        match.position = match.version
     match.save()
 
-    revealed = (transition.reveals if transition.reveals is not None
-                else detect(before, transition))
-    record = Action.objects.create(
-        match=match, seq=match.version, actor=actor, type=action_id,
-        payload=payload,
-        result={'log': [asdict(entry) for entry in transition.log]},
-        random=transition.random, revealed=revealed)
-    ActionSnapshot.objects.create(action=record, data=before)
+    if not no_row:
+        revealed = (transition.reveals if transition.reveals is not None
+                    else detect(before, transition))
+        record = Action.objects.create(
+            match=match, seq=match.version, actor=actor, type=action_id,
+            payload=payload,
+            result={'log': [asdict(entry) for entry in transition.log]},
+            random=transition.random, revealed=revealed)
+        ActionSnapshot.objects.create(action=record, data=before)
 
     reconcile(match, by_position, transition.pending,
               response={'action': action_id, 'params': payload})

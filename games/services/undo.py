@@ -39,7 +39,8 @@ def _live_action(match: Match) -> Action:
     if match.version == 0:
         raise NothingToUndo('There is nothing to undo.')
     latest = (Action.objects.select_related('snapshot')
-              .filter(match=match, seq=match.version).first())
+              .filter(match=match, seq__lte=match.version)
+              .order_by('-seq').first())
     if latest is None:
         raise NothingToUndo('There is nothing to undo.')
     if latest.type == 'undo':

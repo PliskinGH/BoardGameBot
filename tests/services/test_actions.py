@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.test import TestCase
 
-from bgb_engine.base import IllegalAction
+from bgb_engine.base import IllegalAction, LogEntry, Transition
 from core.services import permissions
 from games.models import Action, MatchStatus, OutboxMessage, PendingChoice
 from games.services import actions, matches
@@ -67,6 +67,43 @@ class ApplyActionTests(TestCase):
         self.assertEqual(len(match.hidden_state['deck']), deck_before - 1)
         self.assertTrue(OutboxMessage.objects.filter(
             match=match, kind='board_update').exists())
+
+    def test_a_skip_updates_the_match_without_an_action_row(self):
+        match = self.match
+        fake = mock.Mock(version=match.rules_version)
+        fake.apply.return_value = Transition(
+            state={**match.state, 'skipped': True},
+            log=(LogEntry('', kind='skip'),))
+        with mock.patch('games.services.actions.definition_for',
+                        return_value=fake):
+            match = actions.apply_action(
+                match.pk, self.players[0], 'pass_cancel')
+        match.refresh_from_db()
+        self.assertEqual(match.version, 1)
+        self.assertEqual(match.position, 0)
+        self.assertTrue(match.was_skip)
+        self.assertTrue(match.state['skipped'])
+        self.assertFalse(match.actions.exists())
+        self.assertTrue(OutboxMessage.objects.filter(
+            match=match, kind='board_update').exists())
+
+    def test_a_defer_updates_the_match_without_an_action_row(self):
+        match = self.match
+        fake = mock.Mock(version=match.rules_version)
+        fake.apply.return_value = Transition(
+            state={**match.state, 'deferred': True},
+            log=(LogEntry('', kind='defer'),))
+        with mock.patch('games.services.actions.definition_for',
+                        return_value=fake):
+            match = actions.apply_action(
+                match.pk, self.players[0], 'card_action:veiled-lady:view')
+        match.refresh_from_db()
+        self.assertEqual(match.version, 1)
+        self.assertEqual(match.position, 0)
+        self.assertTrue(match.was_defer)
+        self.assertFalse(match.was_skip)
+        self.assertTrue(match.state['deferred'])
+        self.assertFalse(match.actions.exists())
 
     def test_a_stale_version_is_refused(self):
         card = self.hand()[0]

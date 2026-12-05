@@ -110,6 +110,11 @@ the source of truth for what a front end shows.
 
 The host calls these methods; a definition never reads the database.
 
+Return a transition whose log contains a `LogEntry` with kind `skip` or
+`defer` for a prompt dismissal that only closes or defers the choice: the host
+applies it and refreshes the board, but records no action row and leaves
+`Match.position` unchanged.
+
 ## Optional handler registries
 
 A game with many named abilities can keep the dispatch names in its data and

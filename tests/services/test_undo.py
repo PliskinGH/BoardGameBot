@@ -4,6 +4,8 @@ from unittest import mock
 
 from django.test import TestCase
 
+from bgb_engine.base import LogEntry, Transition
+
 from games.models import (Action, MatchStatus, OutboxMessage, OutboxStatus,
                           UndoPolicy)
 from core.services import permissions
@@ -36,6 +38,24 @@ class UndoTests(TestCase):
         record = match.actions.get(seq=2)
         self.assertEqual(record.type, 'undo')
         self.assertEqual(record.payload, {'undoes': 1})
+
+    def test_undo_steps_over_a_skip(self):
+        match = play_first(self.match, self.players[0])
+        fake = mock.Mock(version=match.rules_version)
+        fake.apply.return_value = Transition(
+            state={**match.state}, log=(LogEntry('', kind='skip'),))
+        with mock.patch('games.services.actions.definition_for',
+                        return_value=fake):
+            actions.apply_action(match.pk, self.players[0], 'pass_cancel')
+        match.refresh_from_db()
+        self.assertEqual(match.version, 2)
+        self.assertEqual(match.position, 1)
+        self.assertFalse(match.actions.filter(seq=2).exists())
+
+        match = undo.undo_last_action(match.pk, self.players[0], force=True)
+
+        self.assertEqual(match.position, 0)
+        self.assertEqual(match.actions.get(seq=3).payload, {'undoes': 1})
 
     def test_a_pass_can_be_undone_without_permission(self):
         seat = self.match.seats.get(position=0)

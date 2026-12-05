@@ -262,6 +262,10 @@ def recap_embed(match: Match, summary: dict[str, Any], game_name: str,
 
 def public_action_text(match: Match, action_label: str) -> str:
     """Return the public confirmation and log of one applied action."""
+    if getattr(match, 'was_defer', False):
+        return str(_('Waiting for a response.'))
+    if getattr(match, 'was_skip', False):
+        return str(_('Skipped.'))
     lines = [str(_('Action applied: %(action)s')
                  % {'action': action_label})]
     record = match.actions.order_by('-seq').first()

@@ -191,9 +191,14 @@ class MatchActView(MatchWriteView):
             logger.exception('Match %s failed to apply an action', match.pk)
             messages.error(request, game_error_text(error))
             return self.back()
-        lines = log_entries(match, limit=1)
-        text = ' '.join(str(line['text']) for line in lines)
-        messages.success(request, text or _('Move played.'))
+        if getattr(match, 'was_defer', False):
+            messages.success(request, _('Waiting for a response.'))
+        elif getattr(match, 'was_skip', False):
+            messages.success(request, _('Skipped.'))
+        else:
+            lines = log_entries(match, limit=1)
+            text = ' '.join(str(line['text']) for line in lines)
+            messages.success(request, text or _('Move played.'))
         return self.back()
 
     @staticmethod

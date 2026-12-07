@@ -79,3 +79,9 @@ class UndoModelTests(SimpleTestCase):
         field = ActionSnapshot._meta.get_field('action')
         self.assertIsInstance(field, models.OneToOneField)
         self.assertEqual(field.remote_field.model, Action)
+
+    def test_replay_and_sandbox_flags_are_separate(self):
+        self.assertFalse(Match._meta.get_field('is_replay').default)
+        self.assertFalse(Match._meta.get_field('is_sandbox').default)
+        names = {constraint.name for constraint in Match._meta.constraints}
+        self.assertIn('match_not_replay_and_sandbox', names)

@@ -13,7 +13,8 @@ from . import notifier
 
 from .actors import actor_seat
 from .contexts import context_for, definition_for
-from .errors import MatchClosed, NotASeat, StaleMatch, StaleRules
+from .errors import (MatchClosed, NotASeat, ReplayReadOnly, StaleMatch,
+                     StaleRules)
 from .outbox import enqueue
 from .pending import reconcile
 from .reveals import detect
@@ -31,6 +32,8 @@ def apply_action(match_id: int, actor: Player, action_id: str,
     untouched; only a fully validated transition is written.
     """
     match = Match.objects.select_for_update().get(pk=match_id)
+    if match.is_replay:
+        raise ReplayReadOnly('This is a read-only replay.')
     if match.status != MatchStatus.ACTIVE:
         raise MatchClosed('This match is not being played.')
     if expected_version is not None and expected_version != match.version:
@@ -97,7 +100,8 @@ def apply_action(match_id: int, actor: Player, action_id: str,
 
     reconcile(match, by_position, transition.pending,
               response={'action': action_id, 'params': payload})
-    enqueue(match, transition.outbox)
+    if not match.is_sandbox:
+        enqueue(match, transition.outbox)
 
     version = match.version
     transaction.on_commit(lambda: notifier.game_changed(match.pk, version))

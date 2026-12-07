@@ -10,8 +10,8 @@
 {% block media_css %}{{ channel_form.media }}{% endblock %}
 
 {% block content %}
-<nav aria-label="{% translate 'Breadcrumb' %}">
-  <ol class="breadcrumb">
+<nav class="bgb-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+  <ol class="breadcrumb mb-0">
     <li class="breadcrumb-item"><a href="{% url 'core:home' %}">{% translate "Your servers" %}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{{ guild.name }}</li>
   </ol>

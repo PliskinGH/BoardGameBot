@@ -49,6 +49,34 @@ class MatchConsumerAccessTests(TestCase):
         )
         self.assertFalse(allowed)
 
+    def test_replay_rows_refuse_connection(self):
+        self.match.is_replay = True
+        self.match.save(update_fields=['is_replay'])
+
+        allowed = _can_connect(
+            self.match.pk,
+            mock.MagicMock(is_authenticated=True, is_superuser=True),
+        )
+
+        self.assertFalse(allowed)
+
+    @override_settings(DEBUG=False)
+    def test_sandbox_rows_admit_only_a_superuser(self):
+        self.match.is_sandbox = True
+        self.match.save(update_fields=['is_sandbox'])
+
+        allowed = _can_connect(
+            self.match.pk,
+            mock.MagicMock(is_authenticated=True, is_superuser=True),
+        )
+        refused = _can_connect(
+            self.match.pk,
+            mock.MagicMock(is_authenticated=True, is_superuser=False),
+        )
+
+        self.assertTrue(allowed)
+        self.assertFalse(refused)
+
 
 @override_settings(CHANNEL_LAYERS={
     'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'},

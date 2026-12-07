@@ -1,0 +1,69 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+
+{% block meta %}
+{% translate "Import a match replay." as description %}
+{% translate "Import replay" as page_title %}
+{% include 'core/meta.html' with page_title=page_title description=description site_title=site_title %}
+{% endblock %}
+
+{% block content %}
+<nav class="bgb-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'core:matches' %}">{% translate "Your matches" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'board:replay_list' %}">{% translate "Imported replays" %}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{% translate "Import replay" %}</li>
+  </ol>
+</nav>
+
+<h1 class="h4 mb-3">{% translate "Import replay" %}</h1>
+
+<div class="alert alert-warning">
+  <p class="mb-2">{% translate "A full bundle contains every seat's private state and the game's hidden state." %}</p>
+  <p class="mb-0">{% translate "This page is limited to superusers. Imported matches are read-only and use the same replay viewer as other regular match replays." %}</p>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="alert alert-danger">
+        {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.bundle.id_for_label }}">{{ form.bundle.label }}</label>
+        {{ form.bundle }}
+        <div class="form-text">{{ form.bundle.help_text }} {% blocktranslate %}The compressed upload limit is {{ max_upload_mb }} MiB.{% endblocktranslate %}</div>
+        {% for error in form.bundle.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.guild.id_for_label }}">{{ form.guild.label }}</label>
+        {{ form.guild }}
+        <div class="form-text">{{ form.guild.help_text }}</div>
+        {% for error in form.guild.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+
+      <div class="form-check mb-2">
+        {{ form.link_players }}
+        <label class="form-check-label" for="{{ form.link_players.id_for_label }}">{{ form.link_players.label }}</label>
+        <div class="form-text">{{ form.link_players.help_text }}</div>
+      </div>
+
+      <div class="form-check mb-3">
+        {{ form.allow_version_mismatch }}
+        <label class="form-check-label" for="{{ form.allow_version_mismatch.id_for_label }}">{{ form.allow_version_mismatch.label }}</label>
+        <div class="form-text">{{ form.allow_version_mismatch.help_text }}</div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">{% translate "Import replay" %}</button>
+        <a class="btn btn-outline-secondary" href="{% url 'core:matches' %}">{% translate "Cancel" %}</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

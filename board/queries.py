@@ -13,13 +13,13 @@ from core.models import Player
 from bgb_engine.base import Param, RenderModel
 from games.constants import MAX_REWIND
 from games.models import Action, ActionSnapshot, Match, MatchStatus
-from games.services import undo
-from games.services.errors import UnknownGame
+from games.services import replay, undo
+from games.services.errors import ReplayUnavailable, UnknownGame
 from games.services.guild_games import game_settings
 from games.services.log import WEB_LIMIT
 from games.services.matches import game_name, match_title
 from games.services.messages import GAME_RENDER_ERROR_TEXT
-from games.services.permissions import may_manage
+from games.services.permissions import is_admin, may_manage
 from games.services.projections import render_model, summary, viewer_position
 
 from .renderers import graph, grid, log, seats, standings, zones
@@ -47,10 +47,11 @@ def public_display(match: Match) -> bool:
 
 
 def state_context(match: Match, player: Player | None,
-                  state_url: str) -> dict[str, Any]:
+                  state_url: str,
+                  seat_position: int | None = None) -> dict[str, Any]:
     """Return what the page and its polling fragment both render."""
     try:
-        return _state_context(match, player, state_url)
+        return _state_context(match, player, state_url, seat_position)
     except UnknownGame:
         raise
     except Exception as error:
@@ -60,11 +61,12 @@ def state_context(match: Match, player: Player | None,
 
 
 def _state_context(match: Match, player: Player | None,
-                   state_url: str) -> dict[str, Any]:
-    model = render_model(match, player)
+                   state_url: str,
+                   seat_position: int | None = None) -> dict[str, Any]:
+    model = render_model(match, player, seat_position)
     name = game_name(match)
     finished = match.status == MatchStatus.FINISHED
-    position = viewer_position(match, player)
+    position = viewer_position(match, player, seat_position)
     can_play = position is not None and match.status == MatchStatus.ACTIVE
     manager = may_manage(match, player) if player is not None else False
     future_positions = undo.redo_positions(match) if can_play else []
@@ -83,7 +85,9 @@ def _state_context(match: Match, player: Player | None,
         'may_manage': manager,
         'turn_pings': match.turn_pings,
         'pings_url': reverse('board:match_pings', args=[match.pk]),
-        'can_toggle_pings': manager and not finished,
+        'can_toggle_pings': (manager and not finished
+                             and not match.is_sandbox
+                             and not match.is_replay),
         'action_forms': action_forms(model),
         'history_steps': (history_steps(match, future_positions)
                           if can_play else []),
@@ -95,6 +99,8 @@ def _state_context(match: Match, player: Player | None,
         'standings': (standings.rows(summary(match, player))
                       if finished else []),
         'log': log.entries(match, limit=WEB_LIMIT),
+        'replay_url': (reverse('board:match_replay', args=[match.pk])
+                       if match.position > 0 else ''),
     }
 
 
@@ -134,6 +140,110 @@ def _error_state_context(match: Match, state_url: str,
         'log': log.entries(match, limit=WEB_LIMIT),
         'game_error': GAME_RENDER_ERROR_TEXT,
         'game_error_detail': detail,
+        'replay_url': (reverse('board:match_replay', args=[match.pk])
+                       if match.position > 0 else ''),
+    }
+
+
+def replay_steps(match: Match, steps: list[replay.ReplayStep] | None = None,
+                 current_position: int | None = None
+                 ) -> list[dict[str, Any]]:
+    """Return the labels and links of the current replay chain."""
+    chain = steps if steps is not None else replay.current_chain(match)
+    seqs = [step.action_seq for step in chain
+            if step.action_seq is not None]
+    actions = {action.seq: action
+               for action in Action.objects.filter(match=match, seq__in=seqs)}
+    rows = []
+    for step in chain:
+        action = (actions.get(step.action_seq)
+                  if step.action_seq is not None else None)
+        if step.position == 0 or action is None:
+            label = str(_('Setup'))
+        else:
+            label = _step_label(action)
+        rows.append({
+            'position': step.position,
+            'label': f'#{step.position} {label}',
+            'current': step.position == current_position,
+            'future': False,
+        })
+    return rows
+
+
+def replay_state_context(match: Match, player: Player | None,
+                         position: int, state_url: str) -> dict[str, Any]:
+    """Return the page and fragment context for one replay position."""
+    chain = replay.current_chain(match)
+    positions = [step.position for step in chain]
+    if position not in positions:
+        raise ReplayUnavailable(
+            'That replay position is no longer available.')
+    historical = replay.state_at(match, position)
+    viewer = viewer_position(match, player)
+    model = replay.render_model_at(match, position, viewer)
+    finished = historical.status == MatchStatus.FINISHED
+    is_setup = historical.status == MatchStatus.SETUP
+    table = replay_steps(match, chain, position)
+    index = positions.index(position)
+    previous = positions[index - 1] if index > 0 else None
+    following = positions[index + 1] if index + 1 < len(positions) else None
+    manager = may_manage(match, player) if player is not None else False
+    can_debug = player is not None and player.is_superuser
+    if player is not None and (match.is_replay or match.is_sandbox):
+        can_export = player.is_superuser
+    else:
+        can_export = player is not None and is_admin(match, player)
+    name = game_name(match)
+    return {
+        'match': match,
+        'game_name': name,
+        'match_title': match_title(match, name),
+        'model': model,
+        'version': match.version,
+        'state_url': state_url,
+        'is_setup': is_setup,
+        'is_finished': finished,
+        'viewer_position': viewer,
+        'can_play': False,
+        'can_redo': False,
+        'may_manage': manager,
+        'turn_pings': False,
+        'pings_url': reverse('board:match_pings', args=[match.pk]),
+        'can_toggle_pings': False,
+        'action_forms': [],
+        'history_steps': table,
+        'setup_seats': seats.setup_rows(match) if is_setup else [],
+        'seats': seats.rows(model),
+        'graph': graph.rows(model),
+        'grid': grid.rows(model),
+        'zones': zones.rows(model),
+        'standings': (standings.rows(
+            replay.summary_at(match, position, viewer))
+            if finished else []),
+        'log': replay.log_at(match, position),
+        'replay_url': '',
+        'replay': {
+            'position': position,
+            'live_position': match.position,
+            'previous': previous,
+            'next': following,
+            'steps': table,
+            'complete': chain[0].position == 0,
+            'oldest': chain[0].position,
+            'live_url': (''
+                         if match.is_replay
+                         else reverse('board:match', args=[match.pk])),
+            'download_url': (reverse('board:match_export', args=[match.pk])
+                             if can_export else ''),
+            'debug_url': (reverse('board:match_debug', args=[match.pk])
+                          if can_debug else ''),
+            'replays_url': (reverse('board:replay_list')
+                            if can_debug else ''),
+            'fork_url': (reverse('board:match_fork', args=[match.pk])
+                         if can_debug and historical.status ==
+                         MatchStatus.ACTIVE else ''),
+        },
     }
 
 

@@ -18,10 +18,20 @@ from ..constants import MATCH_NAME_MAX_LENGTH, MATCH_SEED_BITS
 from .contexts import (context_for, definition_for, definition_for_slug,
                        seat_refs)
 from .errors import (AlreadySeated, MatchClosed, MatchFull, NotASeat,
-                     SeatsOpen, ThreadOccupied, UnknownGame)
+                     ReplayReadOnly, SandboxUnavailable, SeatsOpen,
+                     ThreadOccupied, UnknownGame)
 from .outbox import MATCH_STARTED, enqueue
 from .permissions import require_admin, require_host
 from .snapshots import capture
+
+
+def _require_mutable(match: Match) -> None:
+    """Refuse replay and sandbox rows for lifecycle and seating writes."""
+    if match.is_replay:
+        raise ReplayReadOnly('This is a read-only replay.')
+    if match.is_sandbox:
+        raise SandboxUnavailable(
+            'A sandbox only accepts moves, undo, redo and rewind.')
 
 
 @transaction.atomic
@@ -80,6 +90,7 @@ def create_match(*, guild: Guild, channel_id: int, slug: str, player: Player,
 def set_turn_pings(match_id: int, actor: Player, enabled: bool) -> Match:
     """Turn the per-turn pings of a match on or off; hosts and managers only."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     require_host(match, actor)
     if match.status == MatchStatus.FINISHED:
         raise MatchClosed('This match is not open for that.')
@@ -92,6 +103,7 @@ def set_turn_pings(match_id: int, actor: Player, enabled: bool) -> Match:
 def attach_thread(match_id: int, thread_id: int) -> Match:
     """Attach one Discord thread to a match, once."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     if match.thread_id == thread_id:
         return match
     if match.thread_id is not None:
@@ -118,6 +130,7 @@ def remember_seat_name(match_id: int, player: Player,
     if not name:
         return None
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     seats = list(match.seats.filter(player=player).order_by('position'))
     if not seats:
         return None
@@ -151,6 +164,7 @@ def join_match(match_id: int, player: Player, *,
                seat_name: str = '') -> Seat:
     """Give ``player`` the first free seat."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     if match.status != MatchStatus.SETUP:
         raise MatchClosed('This match has already started.')
     if match.seats.filter(player=player).exists():
@@ -172,6 +186,7 @@ def fill_match(match_id: int, actor: Player, *,
                seat_name: str = '') -> list[Seat]:
     """Fill every free seat with the caller; server managers only."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     require_admin(match, actor)
     if match.status != MatchStatus.SETUP:
         raise MatchClosed('This match has already started.')
@@ -194,6 +209,7 @@ def fill_match(match_id: int, actor: Player, *,
 def leave_match(match_id: int, player: Player) -> Seat:
     """Free the seat ``player`` holds, before the match starts."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     if match.status != MatchStatus.SETUP:
         raise MatchClosed('This match has already started.')
     seat = match.seats.filter(player=player).first()
@@ -213,6 +229,7 @@ def start_match(match_id: int, actor: Player, *,
                 seat_name: str = '') -> Match:
     """Open the match once every seat is taken."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     require_host(match, actor)
     if match.status != MatchStatus.SETUP:
         raise MatchClosed('This match has already started.')
@@ -241,6 +258,7 @@ def start_match(match_id: int, actor: Player, *,
 def close_match(match_id: int, actor: Player) -> Match:
     """Close a match early, as a logged and undoable action."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    _require_mutable(match)
     require_host(match, actor)
     if match.status == MatchStatus.FINISHED:
         return match

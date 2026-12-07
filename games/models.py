@@ -61,6 +61,18 @@ class Match(models.Model):
     slug = models.CharField(_('game'), max_length=GAME_SLUG_MAX_LENGTH)
     name = models.CharField(_('name'), max_length=MATCH_NAME_MAX_LENGTH,
                              blank=True, default='')
+    is_replay = models.BooleanField(
+        _('replay'), default=False,
+        help_text=_('An imported replay; it is never played or posted.'))
+    is_sandbox = models.BooleanField(
+        _('sandbox'), default=False,
+        help_text=_('A local debug fork; it is playable only by a superuser '
+                    'and never posted.'))
+    forked_from = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, related_name='sandbox_forks',
+        blank=True, null=True, default=None, verbose_name=_('forked from'))
+    forked_position = models.PositiveIntegerField(
+        _('forked position'), blank=True, null=True, default=None)
 
     options = models.JSONField(_('options'), default=dict, blank=True)
     state = models.JSONField(_('state'), default=dict, blank=True)
@@ -99,17 +111,24 @@ class Match(models.Model):
         ordering = ('-created_at',)
         indexes = [models.Index(fields=('guild', 'status'),
                                 name='match_guild_status')]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(is_replay=True, is_sandbox=True),
+                name='match_not_replay_and_sandbox'),
+        ]
 
     @classmethod
     def at_channel(cls, channel_id: int) -> models.Q:
         """Return the matches reachable from a channel or thread."""
         playing = [MatchStatus.ACTIVE, MatchStatus.FINISHED]
-        return (models.Q(status=MatchStatus.SETUP, channel_id=channel_id)
-                | models.Q(status__in=playing, channel_id=channel_id,
-                           thread_id__isnull=True)
-                | models.Q(status__in=playing, thread_id=channel_id)
-                | models.Q(status__in=playing, channel_id=channel_id,
-                           thread_missing=True))
+        normal = models.Q(is_replay=False, is_sandbox=False)
+        return normal & (
+            models.Q(status=MatchStatus.SETUP, channel_id=channel_id)
+            | models.Q(status__in=playing, channel_id=channel_id,
+                       thread_id__isnull=True)
+            | models.Q(status__in=playing, thread_id=channel_id)
+            | models.Q(status__in=playing, channel_id=channel_id,
+                       thread_missing=True))
 
     @property
     def post_channel_id(self) -> int:

@@ -203,7 +203,8 @@ class MatchListView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         player = cast(Player, self.request.user)
-        queryset = (Match.objects.filter(seats__player=player)
+        queryset = (Match.objects.filter(seats__player=player,
+                                         is_replay=False, is_sandbox=False)
                     .select_related('guild')
                     .order_by('-created_at', '-pk').distinct())
         page_obj = Paginator(queryset, LIST_PAGE_SIZE).get_page(
@@ -215,6 +216,9 @@ class MatchListView(LoginRequiredMixin, TemplateView):
                             'match_title': match_title(match, name)})
         context.update(matches=matches, page_obj=page_obj,
                        page_numbers=_page_numbers(page_obj))
+        if player.is_superuser:
+            context['import_url'] = reverse('board:match_import')
+            context['replays_url'] = reverse('board:replay_list')
         return context
 
 

@@ -1,0 +1,70 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+
+{% block meta %}
+{% translate "Imported match replays." as description %}
+{% translate "Imported replays" as page_title %}
+{% include 'core/meta.html' with page_title=page_title description=description site_title=site_title %}
+{% endblock %}
+
+{% block content %}
+<nav class="bgb-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'core:matches' %}">{% translate "Your matches" %}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{% translate "Imported replays" %}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">{% translate "Imported replays" %}</h1>
+    <p class="text-body-secondary mb-0">
+      {% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} replay available{% plural %}{{ counter }} replays available{% endblocktranslate %}
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ import_url }}">{% translate "Import replay" %}</a>
+</div>
+
+<div class="alert alert-warning">
+  {% translate "Imported replays contain every seat's private state. This page and the replay pages are available only to superusers. Imported matches are read-only." %}
+</div>
+
+{% if rows %}
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr>
+        <th>{% translate "Replay" %}</th>
+        <th>{% translate "Server" %}</th>
+        <th>{% translate "Position" %}</th>
+        <th>{% translate "Imported" %}</th>
+        <th><span class="visually-hidden">{% translate "Actions" %}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <a class="fw-semibold text-decoration-none" href="{{ row.replay_url }}">{{ row.match_title }}</a>
+          <div class="small text-body-secondary">{{ row.game_name }}</div>
+        </td>
+        <td>{{ row.match.guild.name }}</td>
+        <td>#{{ row.match.position }}</td>
+        <td class="small text-body-secondary">{{ row.match.created_at|date:"Y-m-d H:i" }}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-outline-primary btn-sm" href="{{ row.replay_url }}">{% translate "Open" %}</a>
+          <a class="btn btn-outline-secondary btn-sm" href="{{ row.debug_url }}">{% translate "Debug" %}</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include 'core/_pagination.html' %}
+{% else %}
+<div class="alert alert-secondary mb-0">
+  <p class="mb-2">{% translate "No imported replays yet." %}</p>
+  <a class="btn btn-primary btn-sm" href="{{ import_url }}">{% translate "Import the first replay" %}</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,5 +1,6 @@
 """Turn the stored action log into the lines a front end shows."""
 
+from collections.abc import Iterable
 from typing import Any
 
 from django.utils.functional import Promise
@@ -17,8 +18,13 @@ def entries(match: Match, limit: int = DEFAULT_LIMIT) -> list[dict[str, Any]]:
     """Return the log lines of the latest actions, oldest first."""
     actions = list(match.actions.select_related('actor')
                    .order_by('-seq')[:limit])
+    return entries_for_actions(reversed(actions))
+
+
+def entries_for_actions(actions: Iterable[Action]) -> list[dict[str, Any]]:
+    """Return the log lines of ``actions`` in the order given."""
     lines: list[dict[str, Any]] = []
-    for action in reversed(actions):
+    for action in actions:
         stored = action.result.get('log', [])
         actor = action.actor.display_name if action.actor else ''
         for entry in stored:

@@ -37,6 +37,7 @@ class GuildSettingsTests(NoNetworkMixin, TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Server settings')
+        self.assertContains(response, 'bgb-breadcrumb')
         self.assertContains(response, 'Where new matches are played')
         self.assertContains(response, 'No channel is configured.')
         self.assertContains(response, 'No ping role is configured.')

@@ -28,6 +28,10 @@ def _can_connect(match_pk: int, user: Any) -> bool:
     )
     if match is None:
         return False
+    if match.is_replay:
+        return False
+    if match.is_sandbox:
+        return bool(getattr(user, 'is_superuser', False))
     return bool(user.is_authenticated or match.guild.public_display)
 
 

@@ -9,8 +9,9 @@ from games.constants import MAX_REWIND
 from games.models import Action, ActionSnapshot, Match, Seat, UndoPolicy
 from . import notifier
 
-from .errors import (NothingToRedo, NothingToUndo, NotYourAction, RedoTooLong,
-                     RewindTooLong, StaleMatch, UndoForbidden, UnknownStep)
+from .errors import (NothingToRedo, NothingToUndo, NotYourAction,
+                     RedoTooLong, ReplayReadOnly, RewindTooLong, StaleMatch,
+                     UndoForbidden, UnknownStep)
 from .outbox import enqueue, supersede
 from .permissions import require_host
 from .snapshots import capture, restore
@@ -20,6 +21,8 @@ AUDIT_REASON_LIMIT = 200
 
 def _lock(match_id: int, expected_version: int | None) -> Match:
     match = Match.objects.select_for_update().get(pk=match_id)
+    if match.is_replay:
+        raise ReplayReadOnly('This is a read-only replay.')
     if expected_version is not None and expected_version != match.version:
         raise StaleMatch(f'The table moved to version {match.version}.')
     return match
@@ -147,8 +150,9 @@ def _step(match: Match, seats: dict[int, Seat], rows: list[Seat],
 
 
 def _publish(match: Match) -> None:
-    supersede(match)
-    enqueue(match)
+    if not match.is_sandbox:
+        supersede(match)
+        enqueue(match)
     version = match.version
     transaction.on_commit(lambda: notifier.game_changed(match.pk, version))
 

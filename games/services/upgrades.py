@@ -8,7 +8,8 @@ from games.models import Action, ActionSnapshot, Match, MatchStatus
 from . import notifier
 
 from .contexts import definition_for, seat_refs
-from .errors import RulesUpgradeUnavailable, StaleMatch
+from .errors import (ReplayReadOnly, RulesUpgradeUnavailable,
+                     SandboxUnavailable, StaleMatch)
 from .outbox import enqueue
 from .permissions import require_host
 from .snapshots import capture
@@ -19,6 +20,10 @@ def upgrade_match(match_id: int, actor: Player,
                   expected_version: int | None = None) -> Match:
     """Rebuild or migrate the match state under the installed rules."""
     match = Match.objects.select_for_update().get(pk=match_id)
+    if match.is_replay:
+        raise ReplayReadOnly('This is a read-only replay.')
+    if match.is_sandbox:
+        raise SandboxUnavailable('A sandbox cannot upgrade its rules.')
     require_host(match, actor)
     if expected_version is not None and expected_version != match.version:
         raise StaleMatch(f'The table moved to version {match.version}.')

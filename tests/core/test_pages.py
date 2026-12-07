@@ -256,3 +256,16 @@ class MatchListPageTests(TestCase):
         self.assertEqual(
             last.context['page_obj'].number,
             last.context['page_obj'].paginator.num_pages)
+
+    def test_replay_and_sandbox_matches_are_hidden(self):
+        replay = self._match(1)
+        replay.is_replay = True
+        replay.save(update_fields=['is_replay'])
+        sandbox = self._match(2)
+        sandbox.is_sandbox = True
+        sandbox.save(update_fields=['is_sandbox'])
+
+        response = self.client.get(reverse('core:matches'))
+
+        self.assertNotContains(response, 'Match 01')
+        self.assertNotContains(response, 'Match 02')

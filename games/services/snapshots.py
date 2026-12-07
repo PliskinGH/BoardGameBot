@@ -26,6 +26,12 @@ def capture(match: Match, seats: Iterable[Seat]) -> dict[str, Any]:
         'finished_at': (match.finished_at.isoformat()
                         if match.finished_at else None),
         'position': match.position,
+        'rules_version': match.rules_version,
+        'seats': {str(seat.position): {
+            'role': seat.role,
+            'display_name': seat.display_name,
+            'eliminated': seat.eliminated,
+        } for seat in seats},
     }
 
 

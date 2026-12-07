@@ -8,9 +8,11 @@ from games.services.errors import (AlreadySeated, GameUnavailable,
                                    MatchClosed, MatchFull, NoMatch, NotAdmin,
                                    NotASeat, NotHost, NothingToRedo,
                                    NothingToUndo, NotYourAction,
-                                   RulesUpgradeUnavailable, SeatsOpen,
-                                   StaleMatch, StaleRules, ThreadOccupied,
-                                   UndoForbidden, UnknownGame)
+                                   ReplayReadOnly, ReplayUnavailable,
+                                   RulesUpgradeUnavailable,
+                                   SandboxRulesMismatch, SandboxUnavailable,
+                                   SeatsOpen, StaleMatch, StaleRules,
+                                   ThreadOccupied, UndoForbidden, UnknownGame)
 
 GAME_RENDER_ERROR_TEXT = _('There is an internal error with the game. '
                            'Please file a bug report.')
@@ -69,6 +71,14 @@ def refusal_text(error: Exception) -> str:
         }.get(error.reason, str(_('That action cannot be undone.')))
     if isinstance(error, RulesUpgradeUnavailable):
         return str(_('This match cannot be moved to the installed rules.'))
+    if isinstance(error, ReplayReadOnly):
+        return str(_('This is a read-only replay.'))
+    if isinstance(error, SandboxUnavailable):
+        return str(_('This sandbox action is not available.'))
+    if isinstance(error, SandboxRulesMismatch):
+        return str(_('The replay uses rules this host does not have.'))
+    if isinstance(error, ReplayUnavailable):
+        return str(_('That replay position is no longer available.'))
     if isinstance(error, IllegalAction):
         return str(_('That move is not legal here.'))
     return str(error)

@@ -91,3 +91,19 @@ class RulesUpgradeUnavailable(ServiceError):
 
 class NoMatch(ServiceError):
     """No match of this server is open, or the one named is gone."""
+
+
+class ReplayReadOnly(ServiceError):
+    """An imported replay cannot be played or changed."""
+
+
+class SandboxUnavailable(ServiceError):
+    """The requested sandbox operation is not available here."""
+
+
+class SandboxRulesMismatch(ServiceError):
+    """The replay's rules version differs from the installed definition."""
+
+
+class ReplayUnavailable(ServiceError):
+    """The requested historical state is not retained."""

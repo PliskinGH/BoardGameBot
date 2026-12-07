@@ -42,14 +42,16 @@ class MatchAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
     """Matches, their host and their log; new ones come from the service."""
 
     list_display = ('id', 'name', 'slug', 'guild', 'host', 'status',
-                    'channel_id', 'message_id', 'thread_id', 'thread_missing',
-                    'version', 'position', 'rules_version', 'created_at')
-    list_filter = ('status', 'slug')
+                    'is_replay', 'is_sandbox', 'channel_id', 'message_id',
+                    'thread_id', 'thread_missing', 'version', 'position',
+                    'rules_version', 'created_at')
+    list_filter = ('status', 'slug', 'is_replay', 'is_sandbox')
     search_fields = ('name', 'host__username', 'host__discord_name',
                      'guild__name')
     readonly_fields = ('state', 'hidden_state', 'last_needed_seats',
                        'thread_missing', 'version', 'position',
-                       'created_at', 'finished_at')
+                       'created_at', 'finished_at', 'is_replay', 'is_sandbox',
+                       'forked_from', 'forked_position')
     inlines = (SeatInline, ActionInline)
 
     def has_add_permission(self, request: HttpRequest) -> bool:

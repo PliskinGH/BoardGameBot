@@ -138,6 +138,7 @@ class MatchPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, response.context['model'].status)
+        self.assertContains(response, 'bgb-breadcrumb')
         self.assertContains(
             response,
             f'<title>{response.context["match_title"]} | BoardGameBot</title>')
@@ -159,9 +160,10 @@ class MatchPageTests(TestCase):
 
         content = self.client.get(match_url(match)).content.decode()
 
-        self.assertLess(content.index('Your actions'), content.index('Undo'))
-        self.assertLess(content.index('Undo'), content.index('History'))
-        self.assertLess(content.index('History'), content.index('Seats'))
+        self.assertLess(content.index('Your actions'),
+                        content.index('Undo up to'))
+        self.assertLess(content.index('Undo up to'),
+                        content.index('Seats'))
 
     def test_the_layout_script_loads_after_realtime(self):
         content = self.client.get(match_url(self.match)).content.decode()
@@ -423,7 +425,7 @@ class HistoryTests(TestCase):
         content = self.client.get(match_url(match)).content.decode()
 
         self.assertIn('Redo', content)
-        self.assertIn('History', content)
+        self.assertIn('Undo up to', content)
 
 
 class GridBoardTests(TestCase):

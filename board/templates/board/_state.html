@@ -2,6 +2,17 @@
 <div class="match-state" data-version="{{ version }}" data-state-url="{{ state_url }}">
   {% if not is_setup %}<input type="hidden" id="state-since" name="since" value="{{ version }}">{% endif %}
 
+  {% if match.is_sandbox %}
+  <div class="alert alert-warning" role="alert">
+    <span class="fw-semibold">{% translate "Sandbox fork" %}</span>
+    {% if match.forked_from_id %}
+    {% blocktranslate with source=match.forked_from_id position=match.forked_position %}From match #{{ source }} at position {{ position }}. Changes stay local and are never posted to Discord.{% endblocktranslate %}
+    {% else %}
+    {% translate "Changes stay local and are never posted to Discord." %}
+    {% endif %}
+  </div>
+  {% endif %}
+
   {% if game_error %}
   <div class="alert alert-danger" role="alert">
     <h2 class="h5 alert-heading">{% translate "Internal game error" %}</h2>

@@ -16,6 +16,9 @@
       {% csrf_token %}
       <input type="hidden" name="action_id" value="{{ form.option.id }}">
       <input type="hidden" name="version" value="{{ version }}">
+      {% if match.is_sandbox and viewer_position is not None %}
+      <input type="hidden" name="seat" value="{{ viewer_position }}">
+      {% endif %}
       {% for field in form.params %}
       <div class="mb-2">
         <label class="form-label" for="act-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">

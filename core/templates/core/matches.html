@@ -9,7 +9,17 @@
 
 {% block content %}
 <section>
-  <h1 class="h4 mb-3">{% translate "Your matches" %}</h1>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">{% translate "Your matches" %}</h1>
+    <div class="d-flex flex-wrap gap-2">
+      {% if replays_url %}
+      <a class="btn btn-outline-secondary btn-sm" href="{{ replays_url }}">{% translate "Replays" %}</a>
+      {% endif %}
+      {% if import_url %}
+      <a class="btn btn-outline-secondary btn-sm" href="{{ import_url }}">{% translate "Import replay" %}</a>
+      {% endif %}
+    </div>
+  </div>
   {% if matches %}
   <div class="list-group">
     {% for row in matches %}

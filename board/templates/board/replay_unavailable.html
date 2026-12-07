@@ -1,0 +1,30 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+
+{% block meta %}
+{% translate "Replay history is no longer available." as description %}
+{% include 'core/meta.html' with page_title=match_title description=description site_title=site_title %}
+{% endblock %}
+
+{% block content %}
+<nav class="bgb-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'core:matches' %}">{% translate "Your matches" %}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ match_title }}</li>
+  </ol>
+</nav>
+
+<h1 class="h4 mb-3">{{ match.guild.name }} <span class="text-body-secondary">: {{ match_title }}</span></h1>
+
+<div class="alert alert-warning">
+  {% translate "The requested replay position is no longer retained." %}
+</div>
+
+<p class="text-body-secondary">
+  {% translate "Snapshots are deleted after the retention window. The live match state is still available." %}
+</p>
+
+{% if not match.is_replay %}
+<a class="btn btn-outline-secondary" href="{% url 'board:match' match.pk %}">{% translate "Back to the match" %}</a>
+{% endif %}
+{% endblock %}

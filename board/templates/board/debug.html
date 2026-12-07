@@ -1,0 +1,125 @@
+{% extends 'core/base.html' %}
+{% load i18n %}
+
+{% block meta %}
+{% include 'core/meta.html' with page_title=match_title description="Debug view" site_title=site_title %}
+{% endblock %}
+
+{% block content %}
+<nav class="bgb-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item">
+      <a href="{% url 'core:matches' %}">{% translate "Your matches" %}</a>
+    </li>
+    <li class="breadcrumb-item">
+      <a href="{% url 'board:match' match.pk %}">{{ match_title }}</a>
+    </li>
+    <li class="breadcrumb-item">
+      <a href="{% url 'board:match_replay' match.pk %}">{% translate "Replay" %}</a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page">{% translate "Debug" %}</li>
+  </ol>
+</nav>
+
+<h1 class="h4 mb-3">
+  {{ match_title }}
+  <span class="badge text-bg-danger">{% translate "Debug" %}</span>
+  {% if match.is_sandbox %}<span class="badge text-bg-warning">{% translate "Sandbox" %}</span>{% endif %}
+</h1>
+
+{% if source %}
+<p class="small text-body-secondary">
+  {% blocktranslate with source=source.pk position=match.forked_position %}Forked from match #{{ source }} at position {{ position }}.{% endblocktranslate %}
+</p>
+{% endif %}
+
+{% if error %}
+<div class="alert alert-danger"><pre class="mb-0">{{ error }}</pre></div>
+{% endif %}
+
+<div class="card mb-3">
+  <div class="card-header">{% translate "State" %}</div>
+  <div class="card-body">
+    <p class="small text-body-secondary mb-2">
+      {% translate "Position" %} {{ position }}{% if selected_seq %} / {% translate "action" %} {{ selected_seq }}{% endif %}
+    </p>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'board:match_replay' match.pk %}?position={{ position }}">{% translate "Open replay" %}</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'board:replay_list' %}">{% translate "All replays" %}</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{{ export_url }}">{% translate "Download full bundle" %}</a>
+      {% if match.is_sandbox %}
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'board:match' match.pk %}">{% translate "Open sandbox" %}</a>
+      {% endif %}
+    </div>
+
+    {% if fork_url %}
+    <form id="fork" method="post" action="{{ fork_url }}" class="border rounded p-2 mb-3">
+      {% csrf_token %}
+      <input type="hidden" name="position" value="{{ position }}">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="use_installed_rules"
+               id="use-installed-rules">
+        <label class="form-check-label" for="use-installed-rules">
+          {% translate "Use installed rules when the replay rules version differs" %}
+        </label>
+      </div>
+      <button type="submit" class="btn btn-warning btn-sm">{% translate "Fork from this position" %}</button>
+    </form>
+    {% endif %}
+
+    <h2 class="h6">{% translate "Current chain" %}</h2>
+    <ol class="list-group list-group-flush small mb-3">
+      {% for step in steps %}
+      <li class="list-group-item px-0{% if step.current %} fw-semibold{% endif %}">
+        <a href="?position={{ step.position }}">{{ step.label }}</a>
+      </li>
+      {% endfor %}
+    </ol>
+
+    <h2 class="h6">{% translate "Full action log" %}</h2>
+    <div class="table-responsive mb-3">
+      <table class="table table-sm small">
+        <thead>
+          <tr><th>#</th><th>{% translate "Type" %}</th><th>{% translate "Actor" %}</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for event in events %}
+          <tr{% if selected_seq == event.seq %} class="table-active"{% endif %}>
+            <td>{{ event.seq }}</td>
+            <td>{{ event.action.type }}</td>
+            <td>{{ event.action.actor|default_if_none:"" }}</td>
+            <td><a href="?seq={{ event.seq }}">{% translate "Inspect" %}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">{% translate "Raw state" %}</div>
+  <div class="card-body">
+    <h2 class="h6">{% translate "Public state" %}</h2>
+    <pre class="small">{{ state_json }}</pre>
+    <h2 class="h6">{% translate "Hidden state" %}</h2>
+    <pre class="small">{{ hidden_json }}</pre>
+    <h2 class="h6">{% translate "Private state" %}</h2>
+    <pre class="small">{{ private_json }}</pre>
+    <h2 class="h6">{% translate "Pending choices" %}</h2>
+    <pre class="small">{{ pending_json }}</pre>
+    <h2 class="h6">{% translate "Seat metadata" %}</h2>
+    <pre class="small">{{ seats_json }}</pre>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">{% translate "Render models" %}</div>
+  <div class="card-body">
+    {% for key, value in models.items %}
+    <h2 class="h6">{{ key }}</h2>
+    <pre class="small">{{ value }}</pre>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
